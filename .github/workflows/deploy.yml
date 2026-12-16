@@ -1,0 +1,60 @@
+name: AWS deployment
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: book-reader-deploy
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/validate.yml
+  cost:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/infracost.yml
+    secrets:
+      INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
+  publish:
+    needs: [validate, cost]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SITE_BUCKET: ${{ vars.AWS_SITE_BUCKET }}
+      SITE_DISTRIBUTION: ${{ vars.AWS_SITE_DISTRIBUTION }}
+      SITE_URL: ${{ vars.AWS_SITE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-north-1
+          allowed-account-ids: '426770175389'
+      - name: Publish assets before the entry page
+        run: |
+          set -euo pipefail
+          aws s3 sync dist/assets "s3://${SITE_BUCKET:?}/assets" --cache-control 'public,max-age=31536000,immutable'
+          aws s3 sync dist/media "s3://${SITE_BUCKET}/media" --exclude '*.vtt' --cache-control 'public,max-age=300'
+          aws s3 cp dist/media/maya-and-the-rabbit.vtt "s3://${SITE_BUCKET}/media/maya-and-the-rabbit.vtt" --content-type text/vtt --cache-control 'public,max-age=300'
+          aws s3 cp dist/index.html "s3://${SITE_BUCKET}/index.html" --cache-control 'no-cache' --content-type 'text/html; charset=utf-8'
+          invalidation=$(aws cloudfront create-invalidation --distribution-id "${SITE_DISTRIBUTION:?}" --paths / /index.html '/media/*' --query 'Invalidation.Id' --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "${SITE_DISTRIBUTION}" --id "$invalidation"
+      - name: Check the live HTTPS site
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --proto '=https' -D headers.txt "${SITE_URL:?}" -o page.html
+          grep -F 'The Lantern in the Rain' page.html
+          grep -i '^content-security-policy:' headers.txt
+          grep -i '^strict-transport-security:' headers.txt
+          grep -i '^permissions-policy:.*microphone=(self)' headers.txt

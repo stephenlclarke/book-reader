@@ -1,0 +1,51 @@
+name: AWS cost analysis
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ['infra/**', '.github/workflows/infracost.yml']
+  push:
+    branches: [main]
+    paths: ['infra/**', '.github/workflows/infracost.yml']
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      INFRACOST_CLI_AUTHENTICATION_TOKEN:
+        required: true
+permissions:
+  contents: read
+jobs:
+  diff:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: ghcr.io/infracost/ci:2
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+      - run: infracost-ci diff --base-path base --head-path head
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
+  baseline:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: ghcr.io/infracost/ci:2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: infracost-ci scan --path .
+        env:
+          INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}

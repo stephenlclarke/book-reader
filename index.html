@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f4eb">
+  <title>The Lantern in the Rain · Storysprout</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/style.css">
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" data-icon="book"></span>Storysprout</div>
+    <span class="current-story">The Lantern in the Rain</span>
+  </header>
+
+  <main class="workspace">
+    <header class="story-heading">
+      <h1>The Lantern in the Rain</h1>
+      <p>Read the story aloud. Tap any word if you get stuck.</p>
+    </header>
+
+    <div class="reader-layout">
+      <section class="panel reader-panel" aria-label="Story">
+        <img class="story-art" src="/media/lantern.webp" alt="Maya holds a lit lantern near a rabbit on a rainy woodland path.">
+        <div class="reading-page">
+          <div class="reading-progress">
+            <label for="progress">Reading <span aria-hidden="true">·</span> <span id="word-count"></span></label>
+            <progress id="progress" value="0"></progress>
+          </div>
+          <div id="passage" class="passage"></div>
+          <div class="reading-controls">
+            <button id="mic" class="button primary" type="button"><span data-icon="mic"></span><span class="button-label">Start reading</span></button>
+            <button id="manual" class="text-button" type="button">Read without a mic</button>
+            <button id="next-word" class="button secondary" type="button" hidden>Next word <span data-icon="arrow"></span></button>
+            <button id="reset" class="text-button" type="button" hidden>Start over</button>
+          </div>
+          <p class="reading-status" id="reading-status" role="status">Your browser may send microphone audio to its speech service.</p>
+        </div>
+      </section>
+
+      <aside class="side-panels" aria-label="Reading activities">
+        <div class="word-slot" id="word-slot">
+          <section class="panel side-panel word-help" id="word-help" aria-labelledby="word-heading">
+            <h2 id="word-heading"><span class="word-mark" data-icon="book"></span>Word help</h2>
+            <p class="selected-word" id="selected-word" aria-live="polite">lantern</p>
+            <button id="hear-word" class="button sand" type="button"><span data-icon="volume"></span>Hear word</button>
+            <p class="definition" id="definition">A lamp you can carry with you.</p>
+            <button id="hear-meaning" class="text-button" type="button"><span data-icon="volume"></span>Hear meaning</button>
+            <p class="audio-status" id="audio-status" role="status"></p>
+          </section>
+        </div>
+
+        <section class="panel side-panel after-reading" aria-labelledby="after-heading">
+          <h2 id="after-heading">After you read</h2>
+          <button id="quiz-open" type="button" class="button secondary activity" disabled>
+            <span data-icon="list"></span><span class="button-label">Take a short quiz</span>
+          </button>
+          <button id="video-open" type="button" class="button secondary activity" disabled>
+            <span data-icon="lock"></span><span>Watch the scene</span>
+          </button>
+          <p class="activity-note" id="activity-note">Finish the story to start the quiz.</p>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="word-dialog" aria-labelledby="word-heading">
+    <form method="dialog"><button class="close" type="submit" aria-label="Close word help" data-icon="close"></button></form>
+  </dialog>
+
+  <dialog id="quiz-dialog" class="activity-dialog" aria-labelledby="quiz-heading">
+    <form method="dialog"><button class="close" type="submit" aria-label="Close quiz" data-icon="close"></button></form>
+    <h2 id="quiz-heading">A short quiz</h2>
+    <p id="question-number" class="question-number"></p>
+    <form id="quiz-form">
+      <fieldset id="quiz-answers">
+        <legend id="question"></legend>
+        <div id="options"></div>
+      </fieldset>
+      <p id="quiz-feedback" class="quiz-feedback" role="status"></p>
+      <button id="quiz-submit" class="button primary" type="submit">Check answer</button>
+    </form>
+  </dialog>
+
+  <dialog id="video-dialog" class="activity-dialog video-dialog" aria-labelledby="video-heading">
+    <form method="dialog"><button class="close" type="submit" aria-label="Close video" data-icon="close"></button></form>
+    <h2 id="video-heading">Maya and the rabbit</h2>
+    <video id="scene-video" poster="/media/bridge.webp" controls playsinline preload="none" aria-label="Maya and the rabbit">
+      <source src="/media/maya-and-the-rabbit.mp4" type="video/mp4">
+      <track src="/media/maya-and-the-rabbit.vtt" kind="captions" srclang="en" label="English">
+    </video>
+  </dialog>
+</body>
+</html>
