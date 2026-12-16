@@ -3,6 +3,24 @@ import { test } from 'node:test';
 import { bridgeY, lanternHeight, mayaPose, rabbitPose, stoneX } from '../scripts/film/motion.js';
 import { ctx } from '../scripts/film/paint.js';
 import { drawFrame } from '../scripts/film/scene.js';
+import { framing, road } from '../scripts/film/woods.js';
+
+test('panning the opening shot preserves the shape and sway of each plant', () => {
+  function sample(layer, travel, x, y) {
+    ctx.clearRect(0, 0, 1280, 720);
+    layer(0.5, travel);
+    return ctx.getImageData(x, y, 80, 90).data.filter((_, i) => i % 4 === 3);
+  }
+  // Compare the same plants after a 25 px pan (34 px in the foreground).
+  for (const [layer, x, y, offset] of [[road, 96, 355, 25], [framing, 312, 625, 34]]) {
+    const before = sample(layer, 0, x, y);
+    const after = sample(layer, 25, x - offset, y);
+    // Allow small differences in antialiasing along the leaf edges.
+    const area = before.reduce((sum, alpha) => sum + alpha, 0);
+    const difference = before.reduce((sum, alpha, i) => sum + Math.abs(alpha - after[i]), 0);
+    assert.ok(difference < area * 0.01, layer.name);
+  }
+});
 
 test('the lantern stays on the stone while Maya lets go, steps back and reaches for it again', () => {
   for (let frame = 16 * 24; frame <= 28.4 * 24; frame++) {

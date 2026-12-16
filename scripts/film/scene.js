@@ -23,8 +23,10 @@ function character(t, p, x, y, size) {
 }
 
 function trail(t) {
-  const x = 363 + t * 56;
-  const travel = t * (0.96 * 168 * 1.38 - 56);
+  // Let Maya cross the frame while the camera follows only part of her stride.
+  const advance = t * 150;
+  const x = 300 + advance;
+  const travel = t * 0.96 * 168 * 1.38 - advance;
   ctx.drawImage(valley, -t * 14, -150, 1376, 774);
   road(t, travel);
   character(t, mayaPose(t, 'road'), x, 595, 1.38);

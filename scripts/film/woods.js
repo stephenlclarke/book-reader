@@ -170,22 +170,28 @@ export function road(t, travel) {
       ['#172a4380', '#a6a9bf36', '#8275814a', '#1521377a'][i % 4],
     );
   }
-  for (let i = 0; i < 12; i++) {
-    const x = ((i * 147 + 3528 - travel) % 1764) - 162;
-    if (x < -115 || x > 1400) continue;
+  // The plant's x sets its shape and wind phase. Pan the whole row to keep both stable.
+  push(-travel, 0);
+  for (let i = 0; i < 13; i++) {
+    const x = i * 147 - 162;
+    if (x - travel < -115 || x - travel > 1400) continue;
     if (i % 3 === 2) foxglove(x, 482, 0.82, t);
     fern(x, 489, 0.85 + rand(i) * 0.24, t);
   }
+  pop();
   ripples(t, 0, 1280, 480, 173, 28);
 }
 
 export function framing(t, travel = 0) {
-  for (let i = 0; i < 10; i++) {
-    const x = ((i * 195 + 5850 - 1.36 * travel) % 1950) - 210;
-    if (x < -220 || x > 1480) continue;
+  const pan = 1.36 * travel;
+  push(-pan, 0);
+  for (let i = 0; i < 11; i++) {
+    const x = i * 195 - 210;
+    if (x - pan < -220 || x - pan > 1480) continue;
     fern(x, 786, 1.16 + 0.57 * rand(i), t, 0, true);
     if (i % 3 === 0) foxglove(x - 45, 772, 1.04, t);
   }
+  pop();
 }
 
 export function nightAir(t) {
