@@ -7,7 +7,7 @@
 [![AWS deployment][deploy-badge]][deploy]
 [![CodeQL][codeql-badge]][codeql]
 
-Storysprout is a tablet reading prototype with one original story, *The Lantern in the Rain*. [Open the prototype](https://main.d26dpqhg1uorva.amplifyapp.com/).
+Storysprout is a tablet reading prototype with one original story, *The Lantern in the Rain*. [Open the prototype](https://read.xyzzy.engineering/).
 
 - Read aloud and follow the highlighted word as the browser recognises speech.
 - Tap a word for its pronunciation and a short spoken definition.

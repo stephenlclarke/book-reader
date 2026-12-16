@@ -46,6 +46,23 @@ resource "aws_amplify_branch" "site" {
   enable_auto_build = false
 }
 
+resource "aws_amplify_domain_association" "site" {
+  app_id                 = aws_amplify_app.site.id
+  domain_name            = "read.xyzzy.engineering"
+  enable_auto_sub_domain = false
+  # Porkbun needs the generated CNAMEs before Amplify can verify the domain.
+  wait_for_verification = false
+
+  certificate_settings {
+    type = "AMPLIFY_MANAGED"
+  }
+
+  sub_domain {
+    branch_name = aws_amplify_branch.site.branch_name
+    prefix      = ""
+  }
+}
+
 resource "aws_iam_role" "publish" {
   name = "book-reader-github-deploy"
   assume_role_policy = jsonencode({
@@ -95,5 +112,17 @@ output "publish_role_arn" {
 }
 
 output "site_url" {
+  value = "https://${aws_amplify_domain_association.site.domain_name}/"
+}
+
+output "certificate_dns_record" {
+  value = aws_amplify_domain_association.site.certificate_verification_dns_record
+}
+
+output "site_dns_record" {
+  value = one(aws_amplify_domain_association.site.sub_domain).dns_record
+}
+
+output "amplify_url" {
   value = "https://${aws_amplify_branch.site.branch_name}.${aws_amplify_app.site.default_domain}/"
 }

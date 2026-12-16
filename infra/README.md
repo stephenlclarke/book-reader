@@ -2,7 +2,7 @@
 
 # AWS hosting
 
-AWS Amplify serves the static build over its managed HTTPS endpoint. GitHub Actions builds the files and uploads a ZIP. Amplify runs no application server, database, server-side rendering or managed build for this project. The AWS account uses the Free plan. Review the [AWS Amplify Hosting pricing](https://aws.amazon.com/amplify/amplifyhosting/) if the account moves to a paid plan.
+AWS Amplify serves the static build at [read.xyzzy.engineering](https://read.xyzzy.engineering/) with an Amplify-managed TLS certificate. GitHub Actions builds the files and uploads a ZIP. Amplify runs no application server, database, server-side rendering or managed build for this project. The AWS account uses the Free plan. Review the [AWS Amplify Hosting pricing](https://aws.amazon.com/amplify/amplifyhosting/) if the account moves to a paid plan.
 
 ## Initial setup
 
@@ -13,6 +13,27 @@ AWS_PROFILE=marketplace-admin terraform -chdir=infra init -backend-config=backen
 AWS_PROFILE=marketplace-admin terraform -chdir=infra plan -out=site.tfplan
 AWS_PROFILE=marketplace-admin terraform -chdir=infra apply site.tfplan
 ```
+
+## Custom domain
+
+Terraform associates only `read.xyzzy.engineering` with the `main` branch. DNS stays at Porkbun. On first setup, Terraform returns before Amplify verifies the domain. Add these two CNAME records in the `xyzzy.engineering` zone.
+
+| Porkbun host | Target |
+| --- | --- |
+| Host from `certificate_dns_record` without the trailing `.xyzzy.engineering.` | Target after `CNAME` in the same output |
+| `read` | Target after `CNAME` in `site_dns_record` |
+
+Keep the certificate record for renewal. Leave the wildcard and `mcp` records unchanged. If either output is pending, check the current records and status in Amplify.
+
+```sh
+AWS_PROFILE=marketplace-admin aws amplify get-domain-association \
+  --region eu-north-1 --app-id "$(terraform -chdir=infra output -raw app_id)" \
+  --domain-name read.xyzzy.engineering --query domainAssociation
+```
+
+Wait for `AVAILABLE` and check that `https://read.xyzzy.engineering/` serves the story before switching deployment checks. The default Amplify address remains available as `amplify_url`.
+
+## GitHub deployment
 
 Set the GitHub repository variables below from `terraform -chdir=infra output`.
 
