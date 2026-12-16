@@ -42,9 +42,13 @@ GitHub Actions checks the app and the Terraform configuration. Infracost compare
 
 ## Story assets
 
-The story and the definitions are original. The 32-second [scene video](public/media/maya-and-the-rabbit.mp4) uses three illustrations, Samantha’s US English narration and an [English caption track](public/media/maya-and-the-rabbit.vtt). It ends with Maya smiling, picking up her lantern and walking home.
+The story and the definitions are original. The 32-second [scene video](public/media/maya-and-the-rabbit.mp4) uses three illustrations, Bella’s US English narration and an [English caption track](public/media/maya-and-the-rabbit.vtt). It ends with Maya smiling, picking up her lantern and walking home.
 
-To rebuild the video on macOS, install FFmpeg and the Samantha voice, then run `node scripts/render-scene.js` from the repository root. The script reads all nine sentences from `src/story.js` and uses the same text for speech and captions. It stops if a sentence exceeds its time slot. Run `npm test` to check the captions against the complete story.
+Bella (`af_bella`) is generated locally with Kokoro. The site serves the finished video. Word help still uses the browser’s speech service.
+
+To rebuild the video, install FFmpeg and use a Python 3.12 virtual environment with `kokoro-onnx==0.6.1`. Download `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the [Kokoro ONNX release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) into a directory outside the repository. With the environment active, run `node scripts/render-scene.js /path/to/models` from the repository root.
+
+The renderer checks the model files against their SHA-256 hashes. It reads all nine sentences from `src/story.js` and uses the same text for narration and captions. It stops if a sentence exceeds its time slot. Run `npm test` to check the captions against the complete story.
 
 The built-in image generator produced the [rainy woodland](public/media/lantern.webp), the [bridge scene](public/media/bridge.webp) and the [walk home](public/media/home.webp). The first two illustrations provided the references for the last one.
 
