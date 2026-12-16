@@ -10,6 +10,7 @@
     "test": "node --test"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
     "vite": "^8.1.5"
   }
 }

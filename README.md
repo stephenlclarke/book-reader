@@ -11,7 +11,7 @@ Storysprout is a tablet reading prototype with one original story, *The Lantern 
 
 - Read aloud and follow the highlighted word as the browser recognises speech.
 - Tap a word for its pronunciation and a short spoken definition.
-- Finish the story and answer three questions to unlock a narrated, captioned scene.
+- Finish the story and answer three questions to unlock a fully animated, narrated version of the story.
 
 ## Run locally
 
@@ -42,19 +42,15 @@ GitHub Actions checks the app and the Terraform configuration. Infracost compare
 
 ## Story assets
 
-The story and the definitions are original. The 32-second [scene video](public/media/maya-and-the-rabbit.mp4) uses three illustrations, Bella’s US English narration and an [English caption track](public/media/maya-and-the-rabbit.vtt). It ends with Maya smiling, picking up her lantern and walking home.
+The story and the definitions are original. The 32-second [animated story](public/media/maya-and-the-rabbit.mp4) follows all 66 words with Bella’s US English narration and [English captions](public/media/maya-and-the-rabbit.vtt). The [animation code](scripts/film) draws Maya, the rabbit, the bridge and the weather at 24 frames per second. The [poster](public/media/bridge.webp) comes from the film at 13 seconds.
 
 Bella (`af_bella`) is generated locally with Kokoro. The site serves the finished video. Word help still uses the browser’s speech service.
 
-To rebuild the video, install FFmpeg and use a Python 3.12 virtual environment with `kokoro-onnx==0.6.1`. Download `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the [Kokoro ONNX release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) into a directory outside the repository. With the environment active, run `node scripts/render-scene.js /path/to/models` from the repository root.
+To rebuild the video, run `npm ci`, install FFmpeg with H.264 support and use a Python 3.12 virtual environment with `kokoro-onnx==0.6.1`. Download `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the [Kokoro ONNX release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) into a directory outside the repository. With the environment active, run `node scripts/render-scene.js /path/to/models` from the repository root.
 
 The renderer checks the model files against their SHA-256 hashes. It reads all nine sentences from `src/story.js` and uses the same text for narration and captions. It stops if a sentence exceeds its time slot. Run `npm test` to check the captions against the complete story.
 
-The built-in image generator produced the [rainy woodland](public/media/lantern.webp), the [bridge scene](public/media/bridge.webp) and the [walk home](public/media/home.webp). The first two illustrations provided the references for the last one.
-
-### Illustration prompt for the walk home
-
-Paint the final spread of this same picture book. Use both reference illustrations for character and style continuity. Maya smiles and walks home, holding her glowing brass lantern by its handle. Same little girl, dark curls, warm brown complexion, hooded yellow raincoat and green wellies. Show her full length, mid-stride in three-quarter profile on the left, facing right along a puddled woodland path towards a cosy cottage with golden windows on the right. Rain easing, twilight blue forest, purple foxgloves and warm reflections, same rich hand-painted gouache texture. No rabbit, bridge, text or border. Wide landscape 16:9, keep head and boots comfortably in frame with room for subtitles.
+The built-in image generator produced the [reader illustration](public/media/lantern.webp) and the [film backgrounds](scripts/film/art/README.md). The renderer uses the backgrounds as scenery and draws the characters, expressions, light and movement for each frame.
 
 [checks-badge]: https://github.com/stephenlclarke/book-reader/actions/workflows/validate.yml/badge.svg?branch=main
 [checks]: https://github.com/stephenlclarke/book-reader/actions/workflows/validate.yml?query=branch%3Amain
