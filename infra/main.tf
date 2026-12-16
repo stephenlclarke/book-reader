@@ -75,7 +75,7 @@ resource "aws_iam_role_policy" "publish" {
       {
         Effect   = "Allow"
         Action   = ["amplify:CreateDeployment", "amplify:StartDeployment"]
-        Resource = aws_amplify_branch.site.arn
+        Resource = [aws_amplify_branch.site.arn, "${aws_amplify_branch.site.arn}/deployments/*"]
       },
       {
         Effect   = "Allow"
