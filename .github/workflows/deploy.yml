@@ -23,8 +23,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      SITE_BUCKET: ${{ vars.AWS_SITE_BUCKET }}
-      SITE_DISTRIBUTION: ${{ vars.AWS_SITE_DISTRIBUTION }}
+      AMPLIFY_APP_ID: ${{ vars.AWS_AMPLIFY_APP_ID }}
       SITE_URL: ${{ vars.AWS_SITE_URL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,15 +40,28 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: eu-north-1
           allowed-account-ids: '426770175389'
-      - name: Publish assets before the entry page
+      - name: Publish the static build
         run: |
           set -euo pipefail
-          aws s3 sync dist/assets "s3://${SITE_BUCKET:?}/assets" --cache-control 'public,max-age=31536000,immutable'
-          aws s3 sync dist/media "s3://${SITE_BUCKET}/media" --exclude '*.vtt' --cache-control 'public,max-age=300'
-          aws s3 cp dist/media/maya-and-the-rabbit.vtt "s3://${SITE_BUCKET}/media/maya-and-the-rabbit.vtt" --content-type text/vtt --cache-control 'public,max-age=300'
-          aws s3 cp dist/index.html "s3://${SITE_BUCKET}/index.html" --cache-control 'no-cache' --content-type 'text/html; charset=utf-8'
-          invalidation=$(aws cloudfront create-invalidation --distribution-id "${SITE_DISTRIBUTION:?}" --paths / /index.html '/media/*' --query 'Invalidation.Id' --output text)
-          aws cloudfront wait invalidation-completed --distribution-id "${SITE_DISTRIBUTION}" --id "$invalidation"
+          archive="$RUNNER_TEMP/storysprout.zip"
+          (cd dist && zip -q -r "$archive" .)
+          deployment=$(aws amplify create-deployment --app-id "${AMPLIFY_APP_ID:?}" --branch-name main)
+          job_id=$(jq -er .jobId <<<"$deployment")
+          upload_url=$(jq -er .zipUploadUrl <<<"$deployment")
+          echo "::add-mask::$upload_url"
+          curl --fail --silent --show-error --proto '=https' --upload-file "$archive" "$upload_url" -o /dev/null
+          aws amplify start-deployment --app-id "$AMPLIFY_APP_ID" --branch-name main --job-id "$job_id" --query jobSummary.status --output text
+          for attempt in {1..60}; do
+            status=$(aws amplify get-job --app-id "$AMPLIFY_APP_ID" --branch-name main --job-id "$job_id" --query job.summary.status --output text)
+            case "$status" in
+              SUCCEED) exit 0 ;;
+              FAILED|CANCELLED) echo "Amplify job $job_id ended with $status"; exit 1 ;;
+            esac
+            echo "Amplify job $job_id is $status (check $attempt)"
+            sleep 5
+          done
+          echo "Amplify job $job_id did not finish within five minutes"
+          exit 1
       - name: Check the live HTTPS site
         run: |
           set -euo pipefail
