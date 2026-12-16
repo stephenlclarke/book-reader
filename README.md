@@ -42,7 +42,9 @@ GitHub Actions checks the app and the Terraform configuration. Infracost compare
 
 ## Story assets
 
-The story and the definitions are original. The 19-second [scene video](public/media/maya-and-the-rabbit.mp4) uses three illustrations, synthesised narration and an [English caption track](public/media/maya-and-the-rabbit.vtt). It ends with Maya smiling, picking up her lantern and walking home.
+The story and the definitions are original. The 32-second [scene video](public/media/maya-and-the-rabbit.mp4) uses three illustrations, Samantha’s US English narration and an [English caption track](public/media/maya-and-the-rabbit.vtt). It ends with Maya smiling, picking up her lantern and walking home.
+
+To rebuild the video on macOS, install FFmpeg and the Samantha voice, then run `node scripts/render-scene.js` from the repository root. The script reads all nine sentences from `src/story.js` and uses the same text for speech and captions. It stops if a sentence exceeds its time slot. Run `npm test` to check the captions against the complete story.
 
 The built-in image generator produced the [rainy woodland](public/media/lantern.webp), the [bridge scene](public/media/bridge.webp) and the [walk home](public/media/home.webp). The first two illustrations provided the references for the last one.
 
