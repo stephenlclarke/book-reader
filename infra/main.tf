@@ -59,7 +59,7 @@ resource "aws_iam_role" "publish" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:stephenlclarke/book-reader:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub" = "repo:stephenlclarke@22142777/book-reader@1499882428:ref:refs/heads/main"
         }
       }
     }]
