@@ -12,7 +12,7 @@ jobs:
     uses: ./.github/workflows/validate.yml
   cost:
     if: github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/infracost.yml
+    uses: ./.github/workflows/cost-baseline.yml
     secrets:
       INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
   publish:
