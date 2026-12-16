@@ -36,7 +36,7 @@ npm audit --audit-level=high
 npm run build
 ```
 
-GitHub Actions checks the app and the CloudFormation template. Infracost compares infrastructure changes on same-repository pull requests and records a baseline for main. The AWS deployment workflow runs validation and Infracost before it publishes. CodeQL scans JavaScript and GitHub Actions.
+GitHub Actions checks the app and the Terraform configuration. Infracost compares infrastructure changes on same-repository pull requests and records a baseline for main. The AWS deployment workflow runs validation and Infracost before it publishes. CodeQL scans JavaScript and GitHub Actions.
 
 [Hosting and security](infra/README.md) covers AWS setup, permissions and live checks.
 

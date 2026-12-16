@@ -103,6 +103,7 @@ function updateProgress(committed, preview) {
 }
 
 function updateListening(active, message) {
+  if (active && !listening) tokens[visible]?.scrollIntoView({ block: 'nearest' });
   listening = active;
   setIcon(mic.querySelector('[data-icon]'), active ? 'pause' : 'mic');
   mic.querySelector('.button-label').textContent = active ? 'Pause reading' : 'Start reading';

@@ -2,29 +2,26 @@
 
 # AWS hosting
 
-The CloudFormation stack serves `read.xyzzy.engineering` through CloudFront. A private S3 Standard bucket holds the build assets and video. The stack uses the standard CloudFront free allowance. The account policy blocks the flat-rate pricing plan API. AWS can bill S3 storage and requests and CloudFront usage outside the applicable allowances. The app needs no compute, database or speech API in AWS.
+The Terraform stack serves `read.xyzzy.engineering` through CloudFront. A private S3 Standard bucket holds the build assets and video. The stack uses the standard CloudFront free allowance. The account policy blocks the flat-rate pricing plan API. AWS can bill S3 storage and requests and CloudFront usage outside the applicable allowances. The app needs no compute, database or speech API in AWS.
 
 ## Initial setup
 
-Use the marketplace AWS account and deploy this stack in `eu-north-1`. The AWS account needs its existing `token.actions.githubusercontent.com` IAM identity provider. Request an ACM certificate for the site in `us-east-1`, add the DNS validation record in Porkbun, and wait for ACM to issue it.
+Use the marketplace AWS account. Terraform stores this site's state in the existing versioned, private S3 state bucket under `book-reader/terraform.tfstate`. The AWS account needs its existing `token.actions.githubusercontent.com` IAM identity provider. Request an ACM certificate for the site in `us-east-1`, add the DNS validation record in Porkbun, and wait for ACM to issue it.
 
 ```sh
-aws cloudformation deploy \
-  --region eu-north-1 \
-  --stack-name book-reader \
-  --template-file infra/site.yml \
-  --capabilities CAPABILITY_NAMED_IAM \
-  --parameter-overrides "CertificateArn=$BOOK_READER_CERTIFICATE_ARN"
+AWS_PROFILE=marketplace-admin terraform -chdir=infra init -backend-config=backend.hcl
+AWS_PROFILE=marketplace-admin terraform -chdir=infra plan -out=site.tfplan
+AWS_PROFILE=marketplace-admin terraform -chdir=infra apply site.tfplan
 ```
 
-Add a Porkbun CNAME for `read` pointing to the stack's `DistributionHost`. Set the GitHub repository variables below from the stack outputs.
+Add a Porkbun CNAME for `read` pointing to the `distribution_host` output. Set the GitHub repository variables below from `terraform -chdir=infra output`.
 
-| GitHub repository variable | Stack output |
+| GitHub repository variable | Terraform output |
 | --- | --- |
-| `AWS_DEPLOY_ROLE_ARN` | `PublishRoleArn` |
-| `AWS_SITE_BUCKET` | `Bucket` |
-| `AWS_SITE_DISTRIBUTION` | `DistributionId` |
-| `AWS_SITE_URL` | `SiteUrl` |
+| `AWS_DEPLOY_ROLE_ARN` | `publish_role_arn` |
+| `AWS_SITE_BUCKET` | `bucket` |
+| `AWS_SITE_DISTRIBUTION` | `distribution_id` |
+| `AWS_SITE_URL` | `site_url` |
 
 Set the `INFRACOST_CLI_AUTHENTICATION_TOKEN` GitHub Actions secret using an Infracost CLI token. Run **AWS deployment** on `main` after the DNS record resolves. The workflow uses short-lived AWS credentials and checks the response from the site after it publishes. Apply later stack changes from reviewed infrastructure code with an authorised AWS identity.
 

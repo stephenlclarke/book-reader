@@ -18,7 +18,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    container: ghcr.io/infracost/ci:2
+    container: ghcr.io/infracost/ci:2@sha256:a1021ad4fc1b090b21d836362ae1a885641d2cc2594bddf38cdce5f2b0edc870
     permissions:
       contents: read
       pull-requests: write
@@ -41,7 +41,7 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    container: ghcr.io/infracost/ci:2
+    container: ghcr.io/infracost/ci:2@sha256:a1021ad4fc1b090b21d836362ae1a885641d2cc2594bddf38cdce5f2b0edc870
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
