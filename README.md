@@ -42,7 +42,13 @@ GitHub Actions checks the app and the Terraform configuration. Infracost compare
 
 ## Story assets
 
-The story and the definitions are original. The built-in image generation tool produced the [rainy woodland illustration](public/media/lantern.webp) and the [bridge scene](public/media/bridge.webp). The first brief placed Maya in a yellow raincoat with a lantern, a rabbit and a footbridge. The follow-up placed the lantern on a stone as the rabbit hopped towards the ferns. The [scene video](public/media/maya-and-the-rabbit.mp4) pans across the two illustrations with synthesised narration and an [English caption track](public/media/maya-and-the-rabbit.vtt).
+The story and the definitions are original. The 19-second [scene video](public/media/maya-and-the-rabbit.mp4) uses three illustrations, synthesised narration and an [English caption track](public/media/maya-and-the-rabbit.vtt). It ends with Maya smiling, picking up her lantern and walking home.
+
+The built-in image generator produced the [rainy woodland](public/media/lantern.webp), the [bridge scene](public/media/bridge.webp) and the [walk home](public/media/home.webp). The first two illustrations provided the references for the last one.
+
+### Illustration prompt for the walk home
+
+Paint the final spread of this same picture book. Use both reference illustrations for character and style continuity. Maya smiles and walks home, holding her glowing brass lantern by its handle. Same little girl, dark curls, warm brown complexion, hooded yellow raincoat and green wellies. Show her full length, mid-stride in three-quarter profile on the left, facing right along a puddled woodland path towards a cosy cottage with golden windows on the right. Rain easing, twilight blue forest, purple foxgloves and warm reflections, same rich hand-painted gouache texture. No rabbit, bridge, text or border. Wide landscape 16:9, keep head and boots comfortably in frame with room for subtitles.
 
 [checks-badge]: https://github.com/stephenlclarke/book-reader/actions/workflows/validate.yml/badge.svg?branch=main
 [checks]: https://github.com/stephenlclarke/book-reader/actions/workflows/validate.yml?query=branch%3Amain
