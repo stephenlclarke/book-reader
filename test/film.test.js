@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { bridgeY, lanternHeight, mayaPose, rabbitPose, stoneX } from '../scripts/film/motion.js';
 import { ctx } from '../scripts/film/paint.js';
 import { drawFrame } from '../scripts/film/scene.js';
-import { framing, road } from '../scripts/film/woods.js';
+import { reeds } from '../scripts/film/bridge.js';
+import { canopy, framing, road } from '../scripts/film/woods.js';
 
 test('panning the opening shot preserves the shape and sway of each plant', () => {
   function sample(layer, travel, x, y) {
@@ -20,6 +21,38 @@ test('panning the opening shot preserves the shape and sway of each plant', () =
     const difference = before.reduce((sum, alpha, i) => sum + Math.abs(alpha - after[i]), 0);
     assert.ok(difference < area * 0.01, layer.name);
   }
+});
+
+// Compare the foliage alone at quarter resolution so camera moves and rain cannot mask a jump.
+function peakFrameChange(layer, start, end, x, y, width, height) {
+  let peak = 0;
+  let previous;
+  for (let frame = start * 24; frame < end * 24; frame++) {
+    ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    ctx.scale(0.25, 0.25);
+    ctx.translate(-x, -y);
+    layer(frame / 24);
+    ctx.restore();
+    const pixels = ctx.getImageData(0, 0, width, height).data;
+    if (previous) {
+      let change = 0;
+      for (let i = 0; i < pixels.length; i++) change += Math.abs(pixels[i] - previous[i]);
+      peak = Math.max(peak, change / pixels.length);
+    }
+    previous = pixels;
+  }
+  return peak;
+}
+
+test('the canopy sways gently while rain falls from the leaf', () => {
+  const peak = peakFrameChange(canopy, 3.5, 8.25, 0, 0, 320, 180);
+  assert.ok(peak > 0 && peak < 2, `Peak canopy change: ${peak}`);
+});
+
+test('the ferns bend smoothly as the rabbit lands', () => {
+  const peak = peakFrameChange(reeds, 24, 25.5, 1000, 315, 85, 70);
+  assert.ok(peak > 0 && peak < 8, `Peak fern change: ${peak}`);
 });
 
 test('the lantern stays on the stone while Maya lets go, steps back and reaches for it again', () => {

@@ -38,7 +38,7 @@ function treetops(t) {
   const u = ease(3.5, 8.25, t);
   ctx.drawImage(valley, -160, -207 + u * 170, 1600, 940);
   canopy(t);
-  rain(t, 174, sin(t * 2.65));
+  rain(t, 174);
 }
 
 function camera(t) {

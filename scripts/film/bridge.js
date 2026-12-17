@@ -122,9 +122,10 @@ export function crossing(t) {
 export function reeds(t) {
   fern(493, 617, 0.51, t, 0.19);
   for (let i = 0; i < 4; i++) {
-    const shift = ease(24.3, 24.64, t) - ease(24.64, 25.4, t);
+    const contact = 24.14 + i * 0.13;
+    const shift = ease(contact, contact + 0.34, t) - ease(contact + 0.34, contact + 1, t);
     const x = 1090 + i * 53;
-    push(x, 578, 0.22 * shift);
+    push(x, 578, 0.13 * shift);
     path(
       'M0 0 Q-20 -71 -94 -134 Q-45 -130 -13 -80 Q-31 -153 3 -201 Q30 -161 15 -97 Q45 -154 69 -155 Q38 -105 44 -38Z',
       gradient(0, -182, 4, -25, '#23665a', '#103748', '#11263a'),
@@ -133,7 +134,7 @@ export function reeds(t) {
   }
   for (let i = 0; i < 5; i++) {
     const hit = 24.15 + i * 0.12;
-    const flick = 0.44 * ease(hit, hit + 0.18, t) * (1 - ease(hit + 0.2, hit + 0.79, t));
+    const flick = 0.19 * (ease(hit, hit + 0.32, t) - ease(hit + 0.32, hit + 0.85, t));
     fern(1121 + i * 60, 556 + sin(i) * 15, 1.53 + 0.22 * sin(i * 4), t, flick - 0.11);
   }
 }

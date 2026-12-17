@@ -1,16 +1,16 @@
 import { ctx, gradient, glow, line, path, oval, push, pop, ease, mix, sin, cos, rand, tau } from './paint.js';
 
-export function rain(t, amount, wind = 0) {
+export function rain(t, amount) {
   push();
   for (let layer = 0; layer < 3; layer++) {
     ctx.beginPath();
     const length = 7 + layer * 6;
     for (let i = 0; i < amount; i++) {
       const j = i + layer * 539;
-      const x = ((rand(j) * 1400 + 1400 - t * (47 + 18 * layer) + wind * 78 + 4200) % 1400) - 40;
+      const x = ((rand(j) * 1400 + 1400 - t * (47 + 18 * layer) + 4200) % 1400) - 40;
       const y = ((rand(j + 347) * 810 + t * (310 + 135 * layer)) % 810) - 40;
       ctx.moveTo(x, y);
-      ctx.lineTo(x - 2 - layer + wind * 2, y + length);
+      ctx.lineTo(x - 2 - layer, y + length);
     }
     ctx.strokeStyle = ['#ccdfff33', '#c4eaff40', '#bdefff2d'][layer];
     ctx.lineWidth = 0.9 + 0.35 * layer;
@@ -108,25 +108,35 @@ export function tree(x, y, size, t, wind, near = false) {
   pop();
 }
 
+function breeze(t) {
+  return -0.85 * sin(1.45 * (t - 4.75)) * ease(4.55, 6.1, t);
+}
+
+const branchBase = [-36, 76];
+const leafBase = [502, 54];
+const branchAngle = (t) => 0.14 + 0.026 * breeze(t) + 0.005 * sin(2 * t);
+const leafAngle = (t) => 0.012 * sin(2.6 * t) + 0.029 * breeze(t);
+
 // A branch fills the lens as the focus passes from the rain to the treetops.
 export function canopy(t) {
-  const wind = sin(2.65 * t - 1) * ease(4.1, 6.2, t);
+  const wind = breeze(t);
   for (let i = 0; i < 6; i++) {
     const side = i % 2 ? 1 : -1;
-    push(side === 1 ? -46 : 1326, 755, side * (0.32 + 0.075 * i) + 0.13 * wind, 1.15 + rand(i) * 0.65);
-    tree(0, 0, 1, t, wind, i < 2);
+    push(side === 1 ? -46 : 1326, 755, side * (0.32 + 0.075 * i), 1.15 + rand(i) * 0.65);
+    // Each tree already bends in the wind. Stagger the smaller motions of the crowns.
+    tree(0, 0, 1, t * 0.52 + i * 0.25, wind, i < 2);
     pop();
   }
-  push(-36, 76, 0.14 + wind * 0.07 + 0.024 * sin(4 * t));
+  push(...branchBase, branchAngle(t));
   path(
     'M-30 -59 Q216 8 495 47 L830 59 Q700 51 490 64 Q230 80 -30 48Z',
     gradient(0, -42, 0, 68, '#0d1e31', '#243952', '#304961'),
   );
   for (let i = 0; i < 11; i++) {
-    const rotation = 2.61 + 0.3 * sin(i * 3) + 0.12 * sin(t * 4 + i) + wind * 0.19;
+    const rotation = 2.61 + 0.3 * sin(i * 3) + 0.045 * sin(t * 2.2 + i) + wind * 0.08;
     leaf(70 + i * 68, 50 + 14 * sin(i), rotation, 4 + rand(i) * 2, ['#286b64', '#215467', '#418072'][i % 3], true);
   }
-  push(502, 54, 0.02 * cos(t * 5) + 0.06 * wind);
+  push(...leafBase, leafAngle(t));
   path('M0 0 Q47 122 277 127 Q166 -52 0 0Z', gradient(0, 0, 180, 144, '#13394c', '#328174', '#77ab71'));
   path('M0 0 Q143 55 277 127 Q166 -52 0 0Z', '#90d28850');
   path(
@@ -142,11 +152,24 @@ export function canopy(t) {
     oval(x, y, 6, 4, '#154e6399');
     oval(x - 1, y - 2, 2.2, 1.5, '#dbfaff');
   }
+  pop();
+  pop();
+  raindrop(t);
+}
+
+function raindrop(t) {
   const age = (t - 3.5) % 1.42;
   const fall = Math.max(0, age - 0.83);
-  push(272 + 71 * fall, 125 + 1110 * fall * fall, 0, Math.min(1, age * 2.5));
+  // Once detached, fall vertically from the tip's position at release.
+  const branch = branchAngle(t - fall);
+  const leaf = leafAngle(t - fall);
+  push(...branchBase, branch);
+  push(...leafBase, leaf);
+  push(275, 126, -branch - leaf);
+  push(0, 1370 * fall * fall, 0, Math.min(1, age * 2.5));
   path('M0 0 Q-23 30 -1 30 Q19 29 0 0Z', '#7fd2e5d4', '#bdeaff', 1.4);
   oval(-4, 19, 2.6, 4, '#fff');
+  pop();
   pop();
   pop();
   pop();
