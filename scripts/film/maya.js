@@ -6,38 +6,59 @@ const skin = '#db784a';
 const hair = '#2c1925';
 
 function boot(foot, near) {
-  const { x, y, roll } = foot;
-  push(x, y - 17, roll);
-  path(
-    'M-13 -33 L12 -33 L13 -3 Q14 1 24 3 Q32 5 30 14 Q16 18 -13 15 Q-16 12 -14 4Z',
-    gradient(
-      -15,
-      0,
-      27,
-      0,
-      near ? '#123137' : '#101f31',
-      near ? '#357264' : '#254449',
-      near ? '#193d43' : '#132d37',
-    ),
-    '#102533',
-    2,
+  const { ankleX, ankleY, shin, roll } = foot;
+  const edge = '#102533';
+  push(ankleX, ankleY, roll);
+  const rubber = gradient(
+    -14, 0, 24, 0,
+    near ? '#123137' : '#101f31',
+    near ? '#357264' : '#254449',
+    near ? '#193d43' : '#132d37',
   );
-  path('M-15 11 Q3 14 30 10 L31 16 Q11 19 -14 17Z', '#132436');
-  path('M-15 -33 Q0 -35 14 -33 L14 -27 Q4 -25 -15 -28Z', near ? '#c09840' : '#917343');
-  path('M6 -23 L8 -23 L9 -7 Q5 -8 6 -23M17 4 Q23 2 26 7 L22 6Z', '#b6d791aa');
-  line('#ebba5f', 1.5, 12, -27, 13, -6);
+
+  // Build one outline across the ankle. The shaft turns with the shin, the toe with the sole.
+  ctx.beginPath();
+  ctx.moveTo(-12, 11);
+  push(0, 0, shin - roll);
+  ctx.quadraticCurveTo(-13, 0, -14, -27);
+  ctx.lineTo(14, -27);
+  ctx.lineTo(13, -16);
+  pop();
+  ctx.bezierCurveTo(11, 3, 27, -5, 28, 10);
+  ctx.quadraticCurveTo(10, 14, -12, 11);
+  ctx.closePath();
+  ctx.fillStyle = rubber;
+  ctx.fill();
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  path('M-13 10 Q4 12 28 9 Q29 14 24 15 L-10 15 Q-14 15 -13 10Z', '#111f31');
+  path('M14 1 Q22 -1 25 5 Q20 3 14 4Z', '#b6d79188');
+  pop();
+
+  push(ankleX, ankleY, shin);
+  path('M6 -20 L9 -20 L8 -8 Q5 -10 6 -20Z', '#b6d79188');
+  path('M-16 -29 Q0 -25 16 -29 L15 -23 Q0 -19 -15 -23Z', near ? '#e4b75e' : '#a47d46', edge, 1.4);
+  path('M-12 -28 Q1 -25 13 -28', null, near ? '#ffe89e' : '#d7a85d', 1.2);
   pop();
 }
 
 function leg(p, side) {
   const foot = p.boots[side];
-  const x = p.hipX + (side ? 10 : -10),
-    y = p.hipY;
-  const [kneeX, kneeY] = bend(x, y, foot.x, foot.y - 17, 50, -1);
+  const { hipX, kneeX, kneeY, ankleX, ankleY, shin } = foot;
   const color = side ? '#81414a' : '#512b40';
-  line('#392638', 30, x, y, kneeX, kneeY, foot.x, foot.y - 17);
-  line(color, 26, x, y, kneeX, kneeY, foot.x, foot.y - 17);
-  line('#bc6346', 2.5, x + 10, y, kneeX + 11, kneeY);
+  line('#392638', 27, hipX, p.hipY, kneeX, kneeY);
+  line(color, 23, hipX, p.hipY, kneeX, kneeY);
+  line('#bc6346', 2, hipX + 9, p.hipY, kneeX + 9, kneeY);
+
+  // Taper the trousers into the opening and overlap the cuff from behind.
+  push(ankleX, ankleY, shin);
+  oval(0, -29, 15.5, 3, '#0e2330');
+  pop();
+  push(kneeX, kneeY, shin);
+  path('M-13 0 Q-12 10 -10 31 L10 31 Q11 12 13 0', color, '#392638', 1.6);
+  path('M7 3 L8 18', null, side ? '#b8654c' : '#794044', 1.8);
+  pop();
   boot(foot, side);
 }
 

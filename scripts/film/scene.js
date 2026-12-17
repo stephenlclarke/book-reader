@@ -1,6 +1,6 @@
 import { loadImage } from '@napi-rs/canvas';
 import { ctx, canvas, push, pop, glow, oval, ease, sin, cos } from './paint.js';
-import { mayaPose, rabbitPose } from './motion.js';
+import { homeStart, mayaPose, rabbitPose } from './motion.js';
 import { maya, lightPool } from './maya.js';
 import { rabbit } from './rabbit.js';
 import { tree, road, canopy, rain, framing, nightAir } from './woods.js';
@@ -16,7 +16,12 @@ shade.addColorStop(1, '#080f2b80');
 function character(t, p, x, y, size) {
   push(x, y, 0, size);
   oval(3, 1, 77, 10, '#12142a72');
-  for (const boot of p.boots) oval(boot.x, 1, 28, 5, '#12112970');
+  for (const boot of p.boots) {
+    push(boot.x + 6, boot.y + 1);
+    ctx.globalAlpha = 1 - boot.lift / 18;
+    oval(0, 0, 23, 4, '#12112980');
+    pop();
+  }
   lightPool(t, p);
   maya(t, p);
   pop();
@@ -26,10 +31,11 @@ function trail(t) {
   // Let Maya cross the frame while the camera follows only part of her stride.
   const advance = t * 150;
   const x = 300 + advance;
-  const travel = t * 0.96 * 168 * 1.38 - advance;
+  const p = mayaPose(t, 'road');
+  const travel = p.travel * 1.38 - advance;
   ctx.drawImage(valley, -t * 14, -150, 1376, 774);
   road(t, travel);
-  character(t, mayaPose(t, 'road'), x, 595, 1.38);
+  character(t, p, x, 595, 1.38);
   framing(t, travel);
   rain(t, 153);
 }
@@ -85,20 +91,16 @@ function bridge(t) {
 }
 
 function home(t) {
-  const s = t - 29.46;
-  const u = s / 2.54;
+  const s = t - homeStart;
   ctx.drawImage(cottage, 0, 0, 1280, 720);
   glow(995, 375, 185 + 6 * sin(t * 6), '#ffa73126');
   for (let i = 0; i < 12; i++) {
     const phase = (s * 0.35 + i / 12) % 1;
     oval(1140 + 70 * phase + 7 * sin(i + phase * 5), 61 - 108 * phase, 7 + 13 * phase, 6 + 9 * phase, '#b1afc11b');
   }
-  // Move along the bend in the painted path. Shorten the projected stride with distance.
-  const x = 671 + 148 * s - 12 * s * s - 27 * ease(31.4, 32, t);
-  const y = 522 - 0.073 * (x - 646) - 36 * ease(775, 956, x);
   const p = mayaPose(t, 'home');
-  p.gaze = -0.16 * ease(29.46, 31.65, t);
-  character(t, p, x, y, 0.92 - 0.38 * u);
+  p.gaze = -0.16 * ease(homeStart, 31.65, t);
+  character(t, p, p.x, p.y, p.scale);
   nightAir(t);
   rain(t, 14);
 }
@@ -108,7 +110,7 @@ export function drawFrame(t) {
   ctx.fillRect(0, 0, 1280, 720);
   if (t < 3.5) trail(t);
   else if (t < 8.25) treetops(t);
-  else if (t < 29.46) bridge(t);
+  else if (t < homeStart) bridge(t);
   else home(t);
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, 1280, 720);

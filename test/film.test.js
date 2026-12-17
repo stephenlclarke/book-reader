@@ -1,10 +1,59 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bridgeY, lanternHeight, mayaPose, rabbitPose, stoneX } from '../scripts/film/motion.js';
+import { maya } from '../scripts/film/maya.js';
 import { ctx } from '../scripts/film/paint.js';
 import { drawFrame } from '../scripts/film/scene.js';
 import { reeds } from '../scripts/film/bridge.js';
 import { canopy, framing, road } from '../scripts/film/woods.js';
+
+const walks = [['road', 0, 84], ['home', 708, 768]];
+
+test('the gold cuff stays centred around the trouser leg through both walks', () => {
+  for (const [scene, start, end] of walks) {
+    for (let frame = start; frame < end; frame++) {
+      const t = frame / 24;
+      const p = mayaPose(t, scene);
+      const { ankleX, ankleY, kneeX, kneeY } = p.boots[1];
+      // Inspect the near boot in shin coordinates, independent of foot rotation.
+      ctx.clearRect(0, 0, 80, 100);
+      ctx.save();
+      ctx.translate(40, 90);
+      ctx.scale(2, 2);
+      ctx.rotate(-Math.atan2(kneeX - ankleX, ankleY - kneeY));
+      ctx.translate(-ankleX, -ankleY);
+      maya(t, p);
+      ctx.restore();
+      for (const side of [-1, 1]) {
+        const [, gold] = ctx.getImageData(40 + side * 20, 40, 1, 1).data;
+        const [red, green, , alpha] = ctx.getImageData(40 + side * 14, 22, 1, 1).data;
+        assert.ok(gold > 150 && red > green && alpha === 255, `Boot gap at frame ${frame}`);
+      }
+    }
+  }
+});
+
+test('Maya keeps her footing without stretching her legs on the path or at the bridge', () => {
+  for (const [scene, start, end] of [...walks, ['bridge', 276, 708]]) {
+    const last = [null, null];
+    for (let frame = start; frame < end; frame++) {
+      const p = mayaPose(frame / 24, scene);
+      assert.ok(p.boots.some(b => b.lift < 0.001), `No support at frame ${frame}`);
+      p.boots.forEach((b, i) => {
+        const shin = Math.hypot(b.kneeX - b.ankleX, b.kneeY - b.ankleY);
+        assert.ok(Math.abs(shin - 50) < 0.001);
+        const x = (scene === 'road' ? p.travel : p.x) + b.x * p.scale;
+        const y = p.y + b.y * p.scale;
+        const planted = b.lift < 0.001;
+        if (planted && last[i]) {
+          const slip = Math.hypot(x - last[i].x, y - last[i].y);
+          assert.ok(slip < 0.1, `Boot slipped at frame ${frame} by ${slip}`);
+        }
+        last[i] = planted ? { x, y } : null;
+      });
+    }
+  }
+});
 
 test('panning the opening shot preserves the shape and sway of each plant', () => {
   function sample(layer, travel, x, y) {

@@ -1,4 +1,4 @@
-import { clamp, ease, mix, sin, cos, tau, PI } from './paint.js';
+import { atan2, bend, clamp, ease, mix, sin, cos, tau, PI } from './paint.js';
 
 export const bridgeY = (x) => 500 - 52 * Math.sin(PI * clamp((x - 516) / 544));
 export const stoneX = 426;
@@ -6,32 +6,83 @@ export const lanternHeight = 88;
 const stoneTop = -26;
 const stop = 320;
 const stride = 168;
+const speed = stride * 0.96;
+export const homeStart = 29.46;
+const homeEnd = 32;
+const legSegment = 50;
 
-// Stance occupies half a stride. A planted boot moves back exactly as far as the hips advance.
-function foot(cycle, side, amount, step) {
-  const u = (cycle + side * 0.5) % 1;
-  const swing = Math.max(0, (u - 0.5) * 2);
-  const dx = u < 0.5 ? 0.25 - u : -0.25 + 0.5 * ease(0, 1, swing);
-  const sign = side ? 1 : -1;
-  const neutral = sign * 15;
-  const offset = side ? -80 * (step - ease(0.5, 1, step)) : -80 * (step - ease(0, 0.5, step));
-  const lift = sin(PI * ((step * 2 + (side ? 1 : 0)) % 1));
-  const moving = side ? step > 0.5 : step < 0.5;
+// Slow down over the last step. Distances are relative to where Maya stops.
+function approach(distance) {
+  if (distance < -80) return distance + 40;
+  return -(Math.min(distance, 0) ** 2) / 160;
+}
+
+// Project the hips and the two footprints separately onto the bend in the path.
+function pathPosition(distance) {
+  const d = distance - approach((homeStart - homeEnd) * speed);
+  const x = 671 + d * (0.92 - 0.0005 * d);
+  const y = 522 - 0.073 * (x - 646) - 36 * ease(775, 956, x);
+  return { x, y, scale: 0.92 - 0.001 * d };
+}
+
+function foot(walk, side, step) {
+  const { cycle, distance, road, home, origin, walking } = walk;
+  const phase = cycle + side * 0.5;
+  const u = phase - Math.floor(phase);
+  // Keep each contact fixed on the ground until the toe leaves it.
+  const start = distance + (0.25 - u) * stride;
+  const pushOff = road || start < -80;
+  const swing = pushOff ? ease(home ? 0.5 : 0.54, 1, u) : 0;
+  const footprint = (d) => (road ? d : d > 0 ? 15 : approach(d));
+  const target = mix(footprint(start), footprint(start + stride), swing);
+  const ground = home ? pathPosition(target) : { x: target, y: 0 };
+  const move = side ? ease(0.5, 1, step) : ease(0, 0.5, step);
+  const x = (ground.x - origin.x) / origin.scale + 80 * (step - move);
+  const y = (ground.y - origin.y) / origin.scale;
+  const lift = 13 * sin(PI * swing) + 11 * sin(PI * move);
+  const toe = pushOff ? 0.42 * (ease(0.36, 0.57, u) - ease(0.57, 0.83, u)) : 0;
+  const heel = 0.13 * (1 - ease(0, 0.08, u) + ease(0.8, 0.96, u));
+  const roll = toe - heel * walking;
+
+  // Pivot around the contacting edge of the sole, with the ankle 15 units above it.
+  const pivot = roll > 0 ? 24 : -10;
   return {
-    x: mix(neutral - offset, dx * stride, amount),
-    y: -24 * sin(PI * swing) * amount - (moving ? 13 * lift : 0),
-    roll: amount * (0.45 * sin(PI * 2 * swing) + 0.17 * sin(PI * swing)),
+    x,
+    y,
+    lift,
+    roll,
+    ankleX: x + pivot * (1 - cos(roll)) + 15 * sin(roll),
+    ankleY: y - lift - pivot * sin(roll) - 15 * cos(roll),
   };
+}
+
+function legs(walk, hipX, hipY, step) {
+  const feet = [0, 1].map((side) => ({
+    ...foot(walk, side, step),
+    hipX: hipX + (side ? 1 : -1) * (10 - 6 * walk.walking),
+  }));
+  // Keep the knees slightly flexed, even when the rear foot is downhill.
+  for (const foot of feet) {
+    const limit = foot.ankleY - Math.sqrt((2 * legSegment - 2) ** 2 - (foot.hipX - foot.ankleX) ** 2);
+    hipY = Math.max(hipY, limit) + Math.max(0, 5 - Math.abs(hipY - limit)) ** 2 / 20;
+  }
+  const boots = feet.map((foot) => {
+    const [kneeX, kneeY] = bend(foot.hipX, hipY, foot.ankleX, foot.ankleY, legSegment, -1);
+    const shin = atan2(kneeX - foot.ankleX, foot.ankleY - kneeY);
+    return { ...foot, kneeX, kneeY, shin };
+  });
+  return { hipY, boots };
 }
 
 export function mayaPose(t, scene = 'bridge') {
   const road = scene === 'road',
     home = scene === 'home';
-  // Integrate the approach velocity to ease into a stop beside the stone.
-  const slowdown = clamp((t - 11.8) / 0.8);
-  const travel = road || home ? t : Math.min(t - 11.8, 0) - 0.4 * (1 - slowdown) ** 2;
-  const walking = home ? 1 - ease(31.4, 31.93, t) : road ? 1 : 1 - ease(11.9, 12.6, t);
-  const cycle = (travel + 40) * 0.96;
+  const distance = road ? t * speed : Math.min(0, t - (home ? homeEnd : 12.45)) * speed;
+  const travel = road ? distance : approach(distance);
+  const origin = home ? pathPosition(travel) : { x: travel, y: 0, scale: 1 };
+  const walking = road ? 1 : 1 - ease(-80, 0, distance);
+  const cycle = distance / stride + (road ? 0.4 : 0.55);
+  const walk = { cycle, distance, road, home, origin, walking };
   const phase = tau * cycle;
   const step = ease(16.65, 17.95, t) - ease(27.2, 27.93, t);
   const put = ease(14.05, 15.83, t);
@@ -41,9 +92,10 @@ export function mayaPose(t, scene = 'bridge') {
   // The lantern stays in world space once released, even as Maya steps away.
   const grounded = put - take;
   const sway = cos(phase) * walking;
-  const x = stop + travel * stride * 0.96 - 80 * step;
+  const x = home ? origin.x : stop + travel - 80 * step;
   const hipX = -19 * crouch;
-  const hipY = -108 + 36 * crouch - 5 * walking * sin(phase) ** 2 + 4 * sin(2 * PI * step) ** 2;
+  const height = -108 + 36 * crouch + walking * (2 - 5.5 * sin(phase) ** 2) + 4 * sin(2 * PI * step) ** 2;
+  const { hipY, boots } = legs(walk, hipX, height, step);
   const lean = 0.035 + 0.39 * crouch + 0.042 * walking + 0.016 * sin(t * 3);
   const breath = 1.2 * sin(t * 3.1);
   const shoulderX = hipX + 88 * sin(lean);
@@ -58,6 +110,9 @@ export function mayaPose(t, scene = 'bridge') {
     (1 - grounded);
   return {
     x,
+    y: origin.y,
+    scale: origin.scale,
+    travel,
     walking,
     sway,
     phase,
@@ -67,7 +122,7 @@ export function mayaPose(t, scene = 'bridge') {
     shoulderX,
     shoulderY,
     crouch,
-    boots: [foot(cycle, 0, walking, step), foot(cycle, 1, walking, step)],
+    boots,
     lampX,
     lampY,
     lampAngle,
