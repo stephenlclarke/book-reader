@@ -137,29 +137,78 @@ export function mayaPose(t, scene = 'bridge') {
   };
 }
 
-export function rabbitPose(t) {
-  const creep = ease(19.18, 21.5, t);
-  const turn = ease(21.27, 21.99, t);
-  const j = clamp((t - 22.03) / 2.8) * 5;
-  const u = j % 1;
-  const airborne = clamp((u - 0.12) / 0.76);
-  const arc = 4 * airborne * (1 - airborne);
-  // The first and last frames of each hop are reserved for push-off and landing.
-  const bound = Math.floor(j) + airborne;
-  const x = 660 - 172 * creep + 140 * bound;
-  const floor = creep < 1 ? 609 - 109 * creep : bridgeY(x);
-  const hide = ease(24.45, 24.86, t);
-  const crouch = 1 - 0.16 * sin(PI * clamp(u / 0.16)) - 0.18 * sin(PI * clamp((u - 0.84) / 0.16));
+// Each mark is a gathering of the hind legs. Vary the stride and carry speed over the crest.
+const strides = [
+  { frame: 529, x: 488, speed: 0 },
+  { frame: 544, x: 602, speed: 10 },
+  { frame: 557, x: 750, speed: 12.8 },
+  { frame: 569, x: 912, speed: 12.6 },
+  { frame: 581, x: 1049, speed: 11 },
+  { frame: 594, x: 1192, speed: 10 },
+];
+
+function slope(x) {
+  return atan2(bridgeY(x + 20) - bridgeY(x - 20), 40);
+}
+
+// Keep each paw on its own board while the body moves over it.
+function contact(x, offset, phase, reach, clearance, front, descent) {
+  const planted = front ? [-2.1, 0.2] : [-0.25, 2.4];
+  const weight = ease(planted[0] - 2.8, planted[0], phase) - ease(planted[1], planted[1] + 2.8, phase);
+  const px = mix(reach, x + offset, weight);
+  const ground = bridgeY(px) + descent;
+  return { x: px, y: mix(Math.min(ground, clearance), ground, weight), planted: weight === 1 };
+}
+
+function bound(t) {
+  const frame = t * 24;
+  const index = Math.max(0, strides.findLastIndex((mark, i) => i < strides.length - 1 && frame >= mark.frame));
+  const a = strides[index];
+  const b = strides[index + 1];
+  const span = b.frame - a.frame;
+  const u = clamp((frame - a.frame) / span);
+  const x = mix(a.x, b.x, ease(0, 1, u)) + span * u * (1 - u) * ((1 - u) * a.speed - u * b.speed);
+  const hide = ease(585, 596, frame);
+  const descent = 51 * hide;
+  const floor = bridgeY(x) + descent;
+  const takeoff = a.frame + 2.4;
+  const landing = b.frame - 2.1;
+  const flight = clamp((frame - takeoff) / (landing - takeoff));
+  const arc = 4 * flight * (1 - flight);
+  const mark = u < 0.5 ? a : b;
+  const phase = frame - mark.frame;
+  const gather = ease(-2.4, 0, phase) - ease(0, 2.4, phase);
+  const launch = ease(0, 2.4, frame - a.frame) * (1 - ease(0, 0.6, flight));
+  const reach = ease(0.42, 1, flight) * (1 - ease(-2.1, 0, frame - b.frame));
+
+  // Follow the chord between contacts in flight. Gravity stays constant over the arch.
+  const chord = mix(bridgeY(a.x + a.speed * 2.4), bridgeY(b.x - b.speed * 2.1), flight);
+  const lift = 11 * (launch + reach) + arc * (9 + 0.41 * (landing - takeoff) ** 2);
+  const y = mix(floor, chord + descent, arc) - lift;
+  const angle = 0.8 * slope(x) + 0.2 * reach - 0.21 * launch;
+  const stretch = 0.62 * (launch + reach) + 0.9 * arc;
+  const front = contact(
+    mark.x, 24, phase, x + 24 + 26 * reach - 8 * launch,
+    y + 22 * sin(angle) - 7 * arc, true, descent,
+  );
+  const rear = contact(
+    mark.x, -9, phase, x - 9 - 40 * launch - 28 * arc + 7 * reach,
+    y - 28 * sin(angle) - 2 * arc + 7 * launch, false, descent,
+  );
   return {
-    x,
-    floor,
-    y: floor - 78 * arc - 4 * sin(creep * 4 * PI) ** 2 + 72 * hide,
-    arc,
-    airborne,
-    creep,
-    turn,
-    crouch,
-    angle: arc * (airborne - 0.5) * 1.16 + 0.22 * sin(creep * PI),
-    facing: turn < 0.5 ? -1 : 1,
+    x, y, floor, angle, front, rear, arc, stretch, gather, launch, reach, hide,
+    creep: 1, turn: 1, facing: 1,
+  };
+}
+
+export function rabbitPose(t) {
+  if (t >= 525 / 24) return bound(t);
+  const creep = ease(19.18, 21.42, t);
+  const turn = ease(21.16, 525 / 24, t);
+  const x = 660 - 172 * creep;
+  const floor = 609 - 109 * creep;
+  return {
+    x, floor, y: floor - 3 * sin(creep * 4 * PI) ** 2, arc: 0, creep, turn,
+    angle: 0.22 * sin(creep * PI), facing: turn < 0.5 ? -1 : 1,
   };
 }

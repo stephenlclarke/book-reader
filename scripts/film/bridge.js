@@ -83,9 +83,8 @@ function bank(t) {
     fern(92 * i - 43, 455, 0.66 + rand(i) * 0.34, t, 0, true);
     if (i % 2 === 1) foxglove(83 * i - 65, 449, 0.87, t);
   }
-  for (let i = 0; i < 5; i++) {
-    fern(1090 + i * 68, 484, 1.03 + rand(i) * 0.6, t);
-    foxglove(1120 + i * 66, 476, 1.34, t);
+  for (let i = 0; i < 6; i++) {
+    frond(1120 + i * 49, 490, 0.84 + 0.18 * rand(i), i % 2 ? 0.32 : -0.56, t, 0);
   }
   ripples(t, 20, 410, 478, 65, 9);
   push(stoneX, 500);
@@ -119,22 +118,51 @@ export function crossing(t) {
   rocks(t);
 }
 
-export function reeds(t) {
-  fern(493, 617, 0.51, t, 0.19);
-  for (let i = 0; i < 4; i++) {
-    const contact = 24.14 + i * 0.13;
-    const shift = ease(contact, contact + 0.34, t) - ease(contact + 0.34, contact + 1, t);
-    const x = 1090 + i * 53;
-    push(x, 578, 0.13 * shift);
-    path(
-      'M0 0 Q-20 -71 -94 -134 Q-45 -130 -13 -80 Q-31 -153 3 -201 Q30 -161 15 -97 Q45 -154 69 -155 Q38 -105 44 -38Z',
-      gradient(0, -182, 4, -25, '#23665a', '#103748', '#11263a'),
-    );
+// Pairs of tapered leaflets grow from a curved central stem.
+function frond(x, y, size, tilt, t, shade, bend = 0) {
+  const [dark, light, stem] = [
+    ['#103144', '#195150', '#427866'],
+    ['#104543', '#277457', '#80ae62'],
+    ['#185846', '#459968', '#afcf71'],
+  ][shade];
+  const side = Math.sign(tilt);
+  push(x, y, tilt + bend + 0.022 * sin(t * 2 + x), size * side, size);
+  path('M0 0 Q-12 -142 58 -213', null, stem, 2.8);
+  for (let i = 0; i < 16; i++) {
+    const u = 0.13 + i * 0.055;
+    const width = (0.69 + 0.5 * sin(u * Math.PI)) * (1 - u ** 4);
+    const angle = Math.atan2(164 * u - 24, 284 - 142 * u);
+    push(82 * u * u - 24 * u, 71 * u * u - 284 * u, angle);
+    for (const sign of [-1, 1]) {
+      push(0, sign * 1.5, -sign * u * 0.27, sign * width, 1 - 0.42 * u);
+      path(
+        'M0 0 Q5 -11 13 -11 L11 -9 Q20 -17 24 -15 L21 -13 L36 -19 Q31 -9 24 -7 L26 -6 Q18 -2 13 -3 L15 -1 Q6 3 0 0Z',
+        sign > 0 ? light : dark,
+      );
+      line(stem, 0.75, 0, 0, 15, -7, 29, -15);
+      pop();
+    }
     pop();
   }
-  for (let i = 0; i < 5; i++) {
-    const hit = 24.15 + i * 0.12;
-    const flick = 0.19 * (ease(hit, hit + 0.32, t) - ease(hit + 0.32, hit + 0.85, t));
-    fern(1121 + i * 60, 556 + sin(i) * 15, 1.53 + 0.22 * sin(i * 4), t, flick - 0.11);
+  path('M53 -207 Q52 -218 70 -226 Q64 -211 53 -207Z', light);
+  pop();
+}
+
+export function bridgeFerns(t) {
+  fern(493, 617, 0.51, t, 0.19);
+  for (let i = 0; i < 3; i++) {
+    const hit = 24.14 + i * 0.17;
+    const shift = ease(hit, hit + 0.34, t) - ease(hit + 0.34, hit + 1, t);
+    const x = 1134 + i * 91;
+    const base = 576 + 16 * sin(4 * i);
+    const size = 0.81 + i * 0.16;
+    oval(x, base, 61, 8, '#071e32aa');
+    frond(x, base, size, -0.14 - 0.16 * sin(i * 4), t, 1, 0.12 * shift);
+    frond(x, base, size * 0.86, 0.33 + 0.08 * i, t, 1, 0.1 * shift);
+    frond(x, base, size * 0.74, -0.67, t, 2, 0.09 * shift);
+    frond(x, base, size * 0.62, 0.11, t, 2, 0.08 * shift);
+    frond(x - 29, base + 13, 0.54, -0.09 - 0.21 * i, t, 1, 0.06 * shift);
+    frond(x + 22, base + 22, 0.47, 0.73, t, 0);
+    frond(x + 8, base + 24, 0.42, -0.94, t, 0);
   }
 }

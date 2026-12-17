@@ -24,9 +24,11 @@ function paw(x, y, dx, dy, far) {
 function rabbitHead(t, p) {
   const perk = ease(9, 9.7, t) - 0.42 * ease(10.4, 11.3, t) + 0.42 * ease(17.8, 19.4, t);
   const twitch =
-    0.24 * sin(t * 18) * (ease(8.7, 9.2, t) - ease(9.5, 10.2, t) + ease(18, 18.5, t) - ease(19.3, 19.8, t));
+    0.13 * sin(t * 13) * (ease(8.7, 9.2, t) - ease(9.5, 10.2, t) + ease(18, 18.5, t) - ease(19.3, 19.8, t));
   const blink = Math.min(...[8.9, 10.77, 19.84, 21.6, 23.26].map((v) => ease(0.01, 0.086, Math.abs(t - v))));
-  const flop = 0.83 * p.arc + 0.15 * sin(t * 9);
+  const flop = p.front
+    ? 0.4 * p.launch + 0.7 * p.arc + 0.32 * p.reach + 0.16 * p.gather + 1.14 * p.hide
+    : 0.06 * sin(t * 5);
   ear(3, -1.25 + 1.21 * perk - flop + twitch, true);
   ear(-9, -1.47 + 0.96 * perk - flop - twitch, false);
   path(
@@ -60,49 +62,95 @@ function turnToBridge(t, p) {
     oval(side * 13, -5, 10, 5, cream);
   }
   oval(0, -19, 21, 16, cream);
-  push(facing * 31, -41 + 3 * cos(t * 12), facing * 0.15);
-  ear(-12, -0.44 + facing * 0.12, true);
-  ear(12, 0.31 + facing * 0.15, false);
+  push(facing * 36, -45 + 3 * cos(t * 10), facing * 0.08);
+  ear(-12, -0.37 - facing * 0.45, true);
+  ear(12, 0.37 - facing * 0.45, false);
   oval(0, 0, 32, 27, gradient(0, -26, 0, 25, '#9a7065', '#d2a580', '#efd1a7'));
   for (const side of [-1, 1]) {
-    oval(17 * side, -4, 5.6, 7.8, ink);
-    oval(17 * side + 2, -7, 2.1, 2.1, '#fff');
-    oval(8 * side, 12, 11, 8, cream);
+    oval(17 * side + 8 * facing, -4, 5.6, 7.8, ink);
+    oval(17 * side + 2 + 8 * facing, -7, 2.1, 2.1, '#fff');
+    oval(8 * side + 17 * facing, 12, 11, 8, cream);
     for (let i = 0; i < 3; i++) line('#fff4db', 0.8, 13 * side, 10 + i * 2, 36 * side, 6 + 6 * i);
   }
-  oval(facing * 5, 8, 4, 2.7, '#91443b');
+  oval(facing * 24, 8, 4, 2.7, '#91443b');
+  pop();
+  pop();
+}
+
+// Draw the legs between moving shoulders/hips and world-space paw contacts.
+function limb(x, y, paw, rear, far) {
+  const toeX = paw.x + (far ? 6 : 0);
+  const toeY = paw.y - 5 - (far ? 2 : 0);
+  const jointX = (x + toeX) / 2 - (rear ? 8 : 5);
+  const jointY = Math.min(toeY, (y + toeY) / 2 + (rear ? 5 : 2));
+  const points = [x, y, jointX, jointY, toeX - 4, toeY, toeX + 5, toeY];
+  line(ink, 11, ...points);
+  line(far ? '#a97e71' : cream, 8, ...points);
+}
+
+function boundingRabbit(t, p) {
+  const { x, angle, stretch, gather } = p;
+  const y = p.y - 29 + 4 * gather;
+  const shoulder = 19 + 8 * stretch;
+  const hip = -21 - 7 * stretch;
+  const foreY = y + shoulder * sin(angle) + 3;
+  const hindY = y + hip * sin(angle) + 5;
+  const frontX = x + shoulder * cos(angle);
+  const rearX = x + hip * cos(angle);
+  limb(frontX, foreY, p.front, false, true);
+  limb(rearX, hindY, p.rear, true, true);
+  push(x, y, angle);
+  const tail = -51 - 11 * stretch;
+  const bob = 3 * p.launch - 5 * p.reach + 1.2 * sin(8 * t);
+  oval(tail, bob, 13, 12, '#bfa2a0');
+  oval(tail - 1, bob - 3, 12, 10, '#fff1d0');
+  push(0, 0, 0, 1 + 0.24 * stretch - 0.045 * gather, 1 - 0.17 * stretch - 0.16 * gather);
+  oval(0, 0, 46, 26, ink);
+  oval(0, 0, 45, 25, gradient(-6, -21, 0, 27, '#765365', fur, '#fdd59f'));
+  oval(18, 10, 23, 14, cream);
+  pop();
+  pop();
+  limb(frontX, foreY, p.front, false, false);
+  limb(rearX, hindY, p.rear, true, false);
+  push(rearX, hindY - 2, angle - 0.35 * p.launch, 1 + 0.1 * stretch, 1 - 0.18 * gather - 0.23 * stretch);
+  oval(0, 0, 24, 23, gradient(2, -22, -16, 20, '#ab7d73', '#d7ab8c'));
+  path('M-14 -10 Q-9 -18 0 -16 M-12 -6 L-8 -9', null, '#efc595', 1.8);
+  pop();
+  push(x, y, angle);
+  push(29 + 10 * stretch, -16 + 3 * gather - 3 * p.launch, 0.08 - 0.55 * angle + 0.13 * p.reach);
+  rabbitHead(t, p);
   pop();
   pop();
 }
 
 export function rabbit(t, p) {
   const creepCycle = 4 * PI * p.creep;
-  const stretch = p.arc;
   const lift = sin(creepCycle);
   const run = sin(PI * p.creep);
   const watch = ease(8.6, 10.2, t) - ease(10.7, 11.3, t) + ease(18.4, 19.6, t) - ease(20, 21, t);
   const turn = Math.abs(p.turn * 2 - 1);
   const chest = 1 + 0.025 * sin(t * 5.6);
-  oval(p.x, p.floor, 55 - 25 * stretch, 8 - 3 * stretch, '#12163578');
+  oval(p.x, p.floor, 55 - 23 * p.arc, 7 - 3 * p.arc, '#12163578', p.front ? p.angle * (1 - p.arc) : 0);
+  if (p.front) return boundingRabbit(t, p);
   if (turn < 0.58) return turnToBridge(t, p);
-  push(p.x, p.y, p.angle, p.facing * (0.63 + 0.37 * turn), p.crouch);
-  const forward = 26 * stretch + run * lift * 14;
-  const rear = -23 - 26 * stretch - run * lift * 8;
-  paw(17, -26, 3 + forward * 0.6 - run * lift * 16, 20 - 12 * stretch, true);
-  paw(-23, -22, 10 - 22 * stretch, 16 - 8 * stretch, true);
-  oval(-51 - 6 * stretch, -30 + sin(t * 8) * 2 - 7 * stretch, 13, 12, '#bfa2a0');
-  oval(-52 - 6 * stretch, -33 + sin(t * 8) * 2 - 7 * stretch, 12, 10, '#fff1d0');
-  push(0, -29, 0, 1 + stretch * 0.28 + run * lift * 0.075, chest * (1 - 0.13 * stretch));
+  push(p.x, p.y, p.angle, p.facing * (0.63 + 0.37 * turn), 1);
+  const forward = run * lift * 14;
+  const rear = -23 - run * lift * 8;
+  paw(17, -26, 3 + forward * 0.6 - run * lift * 16, 20, true);
+  paw(-23, -22, 10, 16, true);
+  oval(-51, -30 + sin(t * 8) * 2, 13, 12, '#bfa2a0');
+  oval(-52, -33 + sin(t * 8) * 2, 12, 10, '#fff1d0');
+  push(0, -29, 0, 1 + run * lift * 0.075, chest);
   oval(0, 0, 46, 26, ink);
   oval(0, 0, 45, 25, gradient(-6, -21, 0, 27, '#765365', fur, '#fdd59f'));
   oval(18, 10, 23, 14, cream);
   pop();
-  paw(19, -23, forward + 1, 17 - 13 * stretch - 6 * Math.max(0, lift) * run, false);
-  oval(-21 - 8 * stretch, -26, 24, 23, gradient(-19, -48, -37, -6, '#ab7d73', '#d7ab8c'));
+  paw(19, -23, forward + 1, 17 - 6 * Math.max(0, lift) * run, false);
+  oval(-21, -26, 24, 23, gradient(-19, -48, -37, -6, '#ab7d73', '#d7ab8c'));
   path('M-35 -36 Q-30 -44 -21 -42 M-33 -32 L-29 -35', null, '#efc595', 1.8);
-  paw(-19, -14, rear + 30 - stretch * 14 - lift * 6 * run, 8 - 10 * stretch - 7 * Math.max(0, -lift) * run, false);
+  paw(-19, -14, rear + 30 - lift * 6 * run, 8 - 7 * Math.max(0, -lift) * run, false);
   push(
-    29 + 9 * stretch - 6 * (1 - turn) + 5 * run * lift,
+    29 - 6 * (1 - turn) + 5 * run * lift,
     -45 - 6 * watch + 9 * run + lift * 3 + 1.5 * cos(t * 4),
     0.08 - 0.22 * watch + 0.18 * run - p.angle * 0.45,
   );

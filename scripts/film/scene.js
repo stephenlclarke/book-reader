@@ -4,7 +4,7 @@ import { homeStart, mayaPose, rabbitPose } from './motion.js';
 import { maya, lightPool } from './maya.js';
 import { rabbit } from './rabbit.js';
 import { tree, road, canopy, rain, framing, nightAir } from './woods.js';
-import { crossing, reeds } from './bridge.js';
+import { crossing, bridgeFerns } from './bridge.js';
 
 const [valley, cottage] = await Promise.all(
   ['valley', 'cottage'].map((name) => loadImage(new URL('art/' + name + '.webp', import.meta.url))),
@@ -75,7 +75,10 @@ function bridge(t) {
   character(t, p, p.x, 500, 1);
   if (t < 24.88) {
     const pose = rabbitPose(t);
+    push();
+    ctx.globalAlpha = 1 - ease(24.55, 24.86, t);
     rabbit(t, pose);
+    pop();
     const shadow = 1 - ease(19.3, 21.6, t);
     if (shadow > 0) {
       push();
@@ -84,7 +87,7 @@ function bridge(t) {
       pop();
     }
   }
-  reeds(t);
+  bridgeFerns(t);
   framing(t);
   pop();
   rain(t, Math.floor(102 - 60 * ease(13, 25, t)));

@@ -4,7 +4,7 @@ import { bridgeY, lanternHeight, mayaPose, rabbitPose, stoneX } from '../scripts
 import { maya } from '../scripts/film/maya.js';
 import { ctx } from '../scripts/film/paint.js';
 import { drawFrame } from '../scripts/film/scene.js';
-import { reeds } from '../scripts/film/bridge.js';
+import { bridgeFerns } from '../scripts/film/bridge.js';
 import { canopy, framing, road } from '../scripts/film/woods.js';
 
 const walks = [['road', 0, 84], ['home', 708, 768]];
@@ -100,7 +100,7 @@ test('the canopy sways gently while rain falls from the leaf', () => {
 });
 
 test('the ferns bend smoothly as the rabbit lands', () => {
-  const peak = peakFrameChange(reeds, 24, 25.5, 1000, 315, 85, 70);
+  const peak = peakFrameChange(bridgeFerns, 24, 25.5, 1000, 315, 85, 70);
   assert.ok(peak > 0 && peak < 8, `Peak fern change: ${peak}`);
 });
 
@@ -129,15 +129,42 @@ test('the rabbit waits, climbs the bank and lands on the bridge between hops', (
   const entry = rabbitPose(22);
   assert.ok(entry.x < waiting.x);
   assert.equal(entry.y, bridgeY(entry.x));
-  for (let hop = 0; hop < 4; hop++) {
-    const t = 22.03 + 0.56 * hop;
-    const raised = rabbitPose(t + 0.28);
-    const landed = rabbitPose(t + 0.56);
-    assert.ok(raised.y < bridgeY(raised.x) - 60);
-    assert.equal(landed.y, bridgeY(landed.x));
-    assert.ok(landed.x > raised.x);
-  }
   assert.ok(rabbitPose(24.8).x > 1060);
+});
+
+test('the rabbit pushes off with its hind paws and lands forepaws first on the arch', () => {
+  let previous = rabbitPose(529 / 24);
+  let landings = 0;
+  let launches = 0;
+  const peaks = [];
+  let peak = 0;
+  for (let frame = 530; frame <= 594; frame++) {
+    const p = rabbitPose(frame / 24);
+    assert.ok(p.x > previous.x, `Stopped in stride at frame ${frame}`);
+    for (const limb of ['front', 'rear']) {
+      const paw = p[limb];
+      if (paw.planted && frame < 585) {
+        assert.equal(paw.y, bridgeY(paw.x));
+        if (previous[limb].planted) assert.equal(paw.x, previous[limb].x);
+      }
+    }
+    if (!p.front.planted && previous.front.planted) {
+      assert.ok(p.rear.planted);
+      launches++;
+    }
+    peak = Math.max(peak, p.floor - p.y);
+    if (p.front.planted && !previous.front.planted) {
+      assert.ok(!p.rear.planted);
+      assert.ok(peak > 25 && peak < 70);
+      peaks.push(Math.round(peak));
+      peak = 0;
+      landings++;
+    }
+    previous = p;
+  }
+  assert.equal(launches, 5);
+  assert.equal(landings, 5);
+  assert.ok(new Set(peaks).size >= 3);
 });
 
 test('each shot restores the camera and a repeated frame renders identically', () => {
