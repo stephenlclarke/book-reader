@@ -1,4 +1,4 @@
-import { recognitionProgress } from './tracking.js';
+import { bookmarkPosition, recognitionProgress } from './tracking.js';
 
 const SpeechRecognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
 
@@ -6,19 +6,32 @@ const errors = {
   'not-allowed': 'Microphone access was blocked. Check this site’s microphone permission, or read without a mic.',
   'service-not-allowed': 'Speech recognition is unavailable on this device. On iPad, check that Siri is enabled.',
   'audio-capture': 'A microphone could not be found. You can still read without a mic.',
-  'no-speech': 'No speech was picked up. Tap Start reading and begin with the highlighted word.',
+  'no-speech': 'No speech was picked up. Try again from the highlighted word.',
   network: 'The speech service could not connect. Try again or read without a mic.',
 };
+
+function retryMessage(word) {
+  const label = word === 'maya' ? 'Maya' : word;
+  return `Try “${label}” again. Tap the highlighted word for help.`;
+}
+
+const listening = 'Listening. Read from the highlighted word.';
 
 export function createReader(expected, onProgress, onStatus) {
   let session = null;
 
-  function stop(message = '') {
+  function stop(message = '', ended = false) {
     if (session) {
-      const { recognition, confirmed } = session;
+      const { recognition, confirmed, visible } = session;
       session = null;
-      recognition.abort();
-      onProgress(confirmed, confirmed);
+      if (!ended) recognition.abort();
+      // Keep a bookmark even if recognition ended without a final transcript.
+      // Only a final match (or the manual control) can unlock the quiz.
+      const bookmark = bookmarkPosition(confirmed, visible, expected.length);
+      onProgress(bookmark, bookmark);
+      if (visible === expected.length && bookmark < visible) {
+        message = 'Almost there. Read the last word again to finish.';
+      }
     }
     onStatus(false, message);
   }
@@ -40,27 +53,45 @@ export function createReader(expected, onProgress, onStatus) {
     recognition.interimResults = true;
     recognition.continuous = true;
 
-    const active = { recognition, confirmed: position };
+    const active = { recognition, confirmed: position, visible: position, retry: null };
     session = active;
     recognition.onstart = () => {
-      if (session === active) onStatus(true, 'Listening. Read from the highlighted word.');
+      if (session === active) onStatus(true, listening);
     };
-    recognition.onresult = ({ results }) => {
-      if (session !== active) return;
+    function offerHelp(retry) {
+      const target = retry ? expected[active.visible] : null;
+      if (target === active.retry) return;
+      active.retry = target;
+      onStatus(true, target ? retryMessage(target) : listening, Boolean(target));
+    }
 
-      const { confirmed, visible } = recognitionProgress(expected, position, results);
+    recognition.onnomatch = () => {
+      if (session === active && active.visible < expected.length) offerHelp(true);
+    };
+    recognition.onresult = ({ results, resultIndex }) => {
+      if (session !== active || !results.length) return;
+
+      // An engine can withdraw its preview before ending the session.
+      if (resultIndex === results.length) return;
+      const single = results.length === 1 && !resultIndex && active.confirmed > position;
+      const base = single ? active.confirmed : position;
+      const { confirmed, visible, retry } = recognitionProgress(expected, base, results);
       active.confirmed = Math.max(active.confirmed, confirmed);
-      onProgress(active.confirmed, Math.max(active.confirmed, visible));
-      if (active.confirmed === expected.length) stop('You finished the story!');
+      active.visible = Math.max(active.confirmed, visible);
+      onProgress(active.confirmed, active.visible);
+      if (active.confirmed === expected.length) {
+        stop('You finished the story!');
+        return;
+      }
+      offerHelp(retry);
     };
     recognition.onerror = ({ error }) => {
       if (session === active) stop(errors[error] ?? 'Listening stopped. Try again or read without a mic.');
     };
     recognition.onend = () => {
       if (session !== active) return;
-      session = null;
-      onProgress(active.confirmed, active.confirmed);
-      onStatus(false, 'Listening paused. Tap Start reading to continue.');
+      const message = active.retry ? retryMessage(active.retry) : 'Listening paused. Resume at the highlighted word.';
+      stop(message, true);
     };
 
     try {

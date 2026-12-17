@@ -1,7 +1,7 @@
 import { setIcon } from './icons.js';
 import { createReader } from './reader.js';
 import { story } from './story.js';
-import { spokenWords } from './tracking.js';
+import { bookmarkPosition, spokenWords } from './tracking.js';
 
 const byId = (id) => document.getElementById(id);
 const passage = byId('passage');
@@ -72,7 +72,15 @@ for (const paragraph of story.paragraphs) {
 
 const reader = createReader(expected, updateProgress, updateListening);
 progress.max = expected.length;
-updateProgress(0, 0);
+const bookmarkKey = 'storysprout.lantern.v1';
+let bookmark = 0;
+try {
+  const saved = Number(sessionStorage.getItem(bookmarkKey));
+  if (Number.isInteger(saved) && saved > 0 && saved <= expected.length) bookmark = saved;
+} catch {
+  // Reading still works in memory when the browser blocks storage.
+}
+updateProgress(bookmark, bookmark);
 
 function focusWord(index) {
   tokens[wordFocus].tabIndex = -1;
@@ -85,6 +93,16 @@ function updateProgress(committed, preview) {
   confirmed = committed;
   visible = preview;
 
+  const saved = bookmarkPosition(confirmed, visible, expected.length);
+  if (bookmark !== saved) {
+    bookmark = saved;
+    try {
+      if (saved) sessionStorage.setItem(bookmarkKey, String(saved));
+      else sessionStorage.removeItem(bookmarkKey);
+    } catch {
+      // Storage may be unavailable in a restricted browser.
+    }
+  }
   progress.value = preview;
   wordCount.textContent = `${preview} of ${expected.length} words`;
   for (const [index, word] of tokens.entries()) {
@@ -102,11 +120,15 @@ function updateProgress(committed, preview) {
   updateControls();
 }
 
-function updateListening(active, message) {
+function updateListening(active, message, retry = false) {
+  passage.classList.toggle('retry', retry);
+  if (retry) {
+    showDefinition(visible);
+    focusWord(visible);
+  }
   if (active && !listening) tokens[visible]?.scrollIntoView({ block: 'nearest' });
   listening = active;
   setIcon(mic.querySelector('[data-icon]'), active ? 'pause' : 'mic');
-  mic.querySelector('.button-label').textContent = active ? 'Pause reading' : 'Start reading';
   readingStatus.textContent = message;
   updateControls();
 }
@@ -114,9 +136,11 @@ function updateListening(active, message) {
 function updateControls() {
   const complete = confirmed === expected.length;
   mic.hidden = complete;
+  const startLabel = confirmed > 0 ? 'Resume reading' : 'Start reading';
+  mic.querySelector('.button-label').textContent = listening ? 'Pause reading' : startLabel;
   manual.hidden = complete || manualMode;
   nextWord.hidden = complete || !manualMode;
-  reset.hidden = !complete;
+  reset.hidden = listening || confirmed === 0;
   quizOpen.disabled = !complete || unlocked;
   videoOpen.disabled = !unlocked;
   quizOpen.querySelector('.button-label').textContent = unlocked ? 'Quiz complete' : 'Take a short quiz';
@@ -134,22 +158,25 @@ function stopAudio() {
   audioStatus.textContent = '';
 }
 
-function chooseWord(index) {
-  stopAudio();
-  focusWord(index);
+function showDefinition(index) {
   selectedWord = expected[index];
   byId('selected-word').textContent = selectedWord === 'maya' ? 'Maya' : selectedWord;
   byId('definition').textContent = story.definitions[selectedWord];
+}
 
+function chooseWord(index) {
+  stopAudio();
+  focusWord(index);
+  showDefinition(index);
   if (compact.matches && !wordDialog.open) {
-    if (listening) reader.stop('Tap Start reading when you are ready to carry on.');
+    if (listening) reader.stop('Continue from the highlighted word when you are ready.');
     wordDialog.append(wordHelp);
     wordDialog.showModal();
   }
 }
 
 function speak(text) {
-  if (listening) reader.stop('Tap Start reading when you are ready to carry on.');
+  if (listening) reader.stop('Continue from the highlighted word when you are ready.');
   stopAudio();
 
   if (!speech || !window.SpeechSynthesisUtterance) {

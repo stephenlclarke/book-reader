@@ -15,19 +15,19 @@ test('skips unrelated speech and repeated words', () => {
   assert.equal(followWords(expected, 1, spokenWords('The path is over there')), 1);
 });
 
-test('resumes after one missed word only when the next two words match', () => {
+test('keeps a missed word highlighted even if the next two words match', () => {
   assert.equal(followWords(expected, 1, spokenWords('a')), 1);
   assert.equal(followWords(expected, 1, spokenWords('a rabbit')), 1);
-  assert.equal(followWords(expected, 1, spokenWords('a lantern')), 4);
+  assert.equal(followWords(expected, 1, spokenWords('a lantern')), 1);
 });
 
 test('previews interim speech and rolls it back if the browser revises it', () => {
   const confirmed = result('Maya carried', true);
   assert.deepEqual(recognitionProgress(expected, 0, [confirmed, result('a lantern', false)]), {
-    confirmed: 2, visible: 4,
+    confirmed: 2, visible: 4, retry: false,
   });
   assert.deepEqual(recognitionProgress(expected, 0, [confirmed, result('the rabbit', false)]), {
-    confirmed: 2, visible: 2,
+    confirmed: 2, visible: 2, retry: true,
   });
 });
 
@@ -35,11 +35,29 @@ test('accepts final results in multiple segments and starts at the saved positio
   assert.deepEqual(recognitionProgress(expected, 2, [
     result('a lantern', true),
     result('along the path', true),
-  ]), { confirmed: 7, visible: 7 });
+  ]), { confirmed: 7, visible: 7, retry: false });
 });
 
 test('every word in the story has an authored definition', () => {
   for (const word of spokenWords(story.paragraphs.join(' '))) {
     assert.ok(Object.hasOwn(story.definitions, word), word);
   }
+});
+
+test('offers another try for substitutions without grading unfinished speech', () => {
+  assert.deepEqual(recognitionProgress(expected, 3, [result('lad', false)]), {
+    confirmed: 3, visible: 3, retry: false,
+  });
+  assert.deepEqual(recognitionProgress(expected, 3, [result('ladder along the path', true)]), {
+    confirmed: 3, visible: 3, retry: true,
+  });
+  assert.deepEqual(recognitionProgress(expected, 3, [result('ladder lantern along', true)]), {
+    confirmed: 5, visible: 5, retry: false,
+  });
+});
+
+test('allows known identical sounds but rejects similar spellings', () => {
+  assert.equal(followWords(['maya', 'rain', 'by', 'to'], 0, spokenWords('Maia rein buy too')), 4);
+  assert.equal(followWords(['hopped'], 0, ['hoped']), 0);
+  assert.equal(followWords(['leaves'], 0, ['lives']), 0);
 });

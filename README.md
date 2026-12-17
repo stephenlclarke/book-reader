@@ -24,9 +24,11 @@ npm run dev
 
 Open <http://localhost:5173/> on the Mac. For an iPad, open the HTTPS site in Safari. Allow microphone access when prompted. Siri must be enabled for Safari speech recognition. **Read without a mic** advances the highlight with **Next word**.
 
-The reader matches browser transcripts to the known story in order. Interim results can move the highlight while confirmed results set the completed position. The tracker can recover one missed word when the next two recognised words match. It measures progress through the story. A child can pause or switch to manual mode at any point.
+The reader follows the browser transcript in story order. It accepts repetitions, self-corrections and a few sound-alike spellings. If the browser misses a word or reports a different one, the reader keeps the word highlighted and offers another try. Tap it to hear an example. This is a transcript check. It cannot assess individual speech sounds or tell whether the reader or the speech service made a mistake.
 
-The app keeps progress in the open page and has no account, analytics, recording store or app server. The browser may use a remote service for speech recognition. Evaluate that service and test recognition with an adult on the target tablet before a classroom trial.
+**Resume reading** continues at the highlighted word after a pause, word help or a microphone interruption. If the browser has only supplied a partial transcript, the reader bookmarks the matched words and waits for a final match on the last word before unlocking the quiz. **Start over** clears the bookmark. The manual controls remain available throughout.
+
+The only reading data the app saves is the word count in the current tab’s session storage. This lets the reader reload the page without losing their place. If storage is blocked, the bookmark lasts until the page closes or reloads. The app has no account, analytics, recording store or app server. The browser may use a remote service for speech recognition. Evaluate that service and test recognition with an adult on the target tablet before a classroom trial.
 
 ## Checks and deployment
 

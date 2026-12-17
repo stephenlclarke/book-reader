@@ -65,6 +65,12 @@ progress::-moz-progress-bar { border-radius: 100px; background: var(--green); }
 .word.read { color: var(--green-dark); background: var(--sage); }
 .word.provisional { color: var(--green-dark); text-decoration: underline dotted; text-underline-offset: 4px; }
 .word.current { background: var(--gold); box-shadow: 0 0 0 3px var(--gold); }
+.passage.retry .word.current {
+  background: #ffdcc6;
+  box-shadow: 0 0 0 3px #ffdcc6;
+  text-decoration: underline wavy #914321;
+  text-underline-offset: 4px;
+}
 @media (hover: hover) {
   .word:hover { text-decoration: underline; text-underline-offset: 4px; }
 }
