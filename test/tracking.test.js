@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { story } from '../src/story.js';
-import { followWords, recognitionProgress, spokenWords } from '../src/tracking.js';
+import { assessedProgress, followWords, recognitionProgress, spokenWords } from '../src/tracking.js';
 
 const expected = spokenWords('Maya carried a lantern along the path.');
 const result = (transcript, isFinal) => Object.assign([{ transcript }], { isFinal });
@@ -60,4 +60,15 @@ test('allows known identical sounds but rejects similar spellings', () => {
   assert.equal(followWords(['maya', 'rain', 'by', 'to'], 0, spokenWords('Maia rein buy too')), 4);
   assert.equal(followWords(['hopped'], 0, ['hoped']), 0);
   assert.equal(followWords(['leaves'], 0, ['lives']), 0);
+});
+
+test('unscored Azure words fail closed and an omitted word stays highlighted', () => {
+  const expected = ['maya', 'carried'];
+  assert.throws(() => assessedProgress(expected, 0, [{ Word: 'maya' }]), /accuracy/);
+  assert.throws(() => assessedProgress(expected, 0, undefined), /assessment/);
+  assert.deepEqual(assessedProgress(expected, 0, [
+    { Word: 'well', PronunciationAssessment: { ErrorType: 'Insertion' } },
+    { Word: 'Maya', PronunciationAssessment: { AccuracyScore: 99 } },
+    { Word: 'carried', PronunciationAssessment: { ErrorType: 'Omission' } },
+  ]), { position: 1, retry: true });
 });

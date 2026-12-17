@@ -2,6 +2,10 @@ terraform {
   required_version = ">= 1.10.0"
   backend "s3" {}
   required_providers {
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.7"
+    }
     aws = {
       source  = "hashicorp/aws"
       version = "~> 6.0"
@@ -28,7 +32,7 @@ resource "aws_amplify_app" "site" {
     customHeaders = [{
       pattern = "**"
       headers = [
-        { key = "Content-Security-Policy", value = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'" },
+        { key = "Content-Security-Policy", value = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self' ${aws_apigatewayv2_api.speech.api_endpoint} wss://uksouth.stt.speech.microsoft.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'" },
         { key = "Strict-Transport-Security", value = "max-age=31536000" },
         { key = "X-Content-Type-Options", value = "nosniff" },
         { key = "X-Frame-Options", value = "DENY" },

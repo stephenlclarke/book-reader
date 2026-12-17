@@ -9,7 +9,7 @@
 
 Storysprout is a tablet reading prototype with one original story, *The Lantern in the Rain*. [Open the prototype](https://read.xyzzy.engineering/).
 
-- Read aloud and follow the highlighted word as the browser recognises speech.
+- Read aloud and follow the highlighted word with pronunciation checks when available.
 - Tap a word for its pronunciation and a short spoken definition.
 - Finish the story and answer three questions to unlock a fully animated, narrated version of the story.
 
@@ -24,11 +24,17 @@ npm run dev
 
 Open <http://localhost:5173/> on the Mac. For an iPad, open the HTTPS site in Safari. Allow microphone access when prompted. Siri must be enabled for Safari speech recognition. **Read without a mic** advances the highlight with **Next word**.
 
-The reader follows the browser transcript in story order. It accepts repetitions, self-corrections and a few sound-alike spellings. If the browser misses a word or reports a different one, the reader keeps the word highlighted and offers another try. Tap it to hear an example. This is a transcript check. It cannot assess individual speech sounds or tell whether the reader or the speech service made a mistake.
+## Reading aloud
 
-**Resume reading** continues at the highlighted word after a pause, word help or a microphone interruption. If the browser has only supplied a partial transcript, the reader bookmarks the matched words and waits for a final match on the last word before unlocking the quiz. **Start over** clears the bookmark. The manual controls remain available throughout.
+**Start reading** uses Microsoft Azure Speech Pronunciation Assessment when the free resource is available. An underline follows tentative words. Only the scored words turn green. If Azure flags a mispronunciation or scores a word below 60 out of 100, the reader stops at that word and offers help. Tap the word to hear an example. The threshold is a practice cue. Test it with different accents and ages before a classroom trial.
 
-The only reading data the app saves is the word count in the current tab’s session storage. This lets the reader reload the page without losing their place. If storage is blocked, the bookmark lasts until the page closes or reloads. The app has no account, analytics, recording store or app server. The browser may use a remote service for speech recognition. Evaluate that service and test recognition with an adult on the target tablet before a classroom trial.
+If the resource is missing, busy, out of quota or disconnected, browser recognition continues from the last scored word. The status below the controls identifies the active mode. Browser recognition follows the transcript in order and accepts repetitions, self-corrections and a few sound-alike spellings. It can detect a different or missing word but cannot check individual sounds.
+
+**Resume reading** continues from the bookmark after a pause, word help or microphone interruption. Browser mode can bookmark a partial match. Both modes require a final result on the last word to unlock the quiz. **Start over** clears the bookmark. The manual controls remain available throughout.
+
+The app saves only the word count in the current tab’s session storage. Azure mode streams microphone audio and the remaining story text directly to Microsoft in UK South. Browser recognition may send audio to the browser’s speech provider. The AWS token service receives no audio or transcripts. Storysprout does not save recordings or scores. Check microphone permissions and the speech providers’ data handling before using the reader with children.
+
+Local builds use browser recognition unless `VITE_SPEECH_TOKEN_URL` is supplied. This is a public endpoint URL. Never put an Azure key or token in a build variable. The production endpoint accepts browser requests only from the live site.
 
 ## Checks and deployment
 

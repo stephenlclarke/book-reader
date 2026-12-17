@@ -154,3 +154,100 @@ test('an unrecognised utterance offers help without moving the highlight', () =>
   recognition.onnomatch();
   assert.equal(status.at(-1)[0], false);
 });
+
+function assessedReader() {
+  const sessions = [];
+  const progress = [];
+  const status = [];
+  const reader = createReader(expected, (...args) => progress.push(args), (...args) => status.push(args),
+    async (text, events, signal) => {
+      sessions.push({ text, events, signal });
+      events.ready();
+    });
+  reader.start(0);
+  return { reader, sessions, progress, status, ...sessions[0] };
+}
+
+function word(Word, AccuracyScore = 90, ErrorType = 'None') {
+  return { Word, PronunciationAssessment: { AccuracyScore, ErrorType } };
+}
+
+test('an apparent transcript match cannot bypass a pronunciation check or a retry', () => {
+  const { events, progress, status, signal } = assessedReader();
+  events.preview('Maya carried a lantern');
+  assert.deepEqual(progress.at(-1), [0, 4, true]);
+  events.final([word('Maya'), word('carried', 80, 'Mispronunciation'), word('a')]);
+  assert.deepEqual(progress.at(-1), [1, 1]);
+  assert.match(status.at(-1)[1], /carried/);
+  events.final([word('carried', 59)]);
+  assert.deepEqual(progress.at(-1), [1, 1]);
+  events.final([word('carried', 60), word('a'), word('lantern')]);
+  assert.deepEqual(progress.at(-1), [4, 4]);
+  assert.equal(signal.aborted, true);
+  events.unavailable();
+  assert.deepEqual(status.at(-1), [false, 'You finished the story!']);
+});
+
+test('Azure interruptions start browser recognition at the last scored position exactly once', () => {
+  const { events, progress, status, signal } = assessedReader();
+  events.final([word('Maya'), word('carried')]);
+  events.preview('a lantern');
+  events.unavailable();
+  const browser = TestRecognition.instance;
+  assert.equal(signal.aborted, true);
+  assert.deepEqual(progress.at(-1), [2, 2]);
+  assert.match(status.at(-1)[1], /browser/);
+  events.unavailable();
+  events.preview('a');
+  events.final([word('a'), word('lantern')]);
+  assert.equal(TestRecognition.instance, browser);
+  assert.deepEqual(progress.at(-1), [2, 2]);
+  browser.result('a lantern', true);
+  assert.deepEqual(progress.at(-1), [4, 4]);
+});
+
+test('pause, resume and no match keep assessed progress and a shorter reference', () => {
+  const { reader, events, status, sessions, progress } = assessedReader();
+  events.final([]);
+  assert.match(status.at(-1)[1], /Maya/);
+  events.final([word('Maya'), word('a'), word('lantern')]);
+  assert.match(status.at(-1)[1], /carried/);
+  events.preview('carried a');
+  reader.stop();
+  assert.deepEqual(progress.at(-1), [1, 1]);
+  reader.start(1);
+  assert.equal(sessions[1].text, 'carried a lantern');
+  sessions[1].events.final([word('carry'), word('carried'), word('a')]);
+  assert.deepEqual(progress.at(-1), [3, 3]);
+  reader.stop();
+});
+
+test('an unavailable token service falls back before any audio is assessed', async () => {
+  const progress = [];
+  const reader = createReader(expected, (...args) => progress.push(args), () => {},
+    async () => { throw new Error('quota'); });
+  reader.start(2);
+  await Promise.resolve();
+  TestRecognition.instance.result('a lantern', true);
+  assert.deepEqual(progress.at(-1), [4, 4]);
+});
+
+test('a paused session cannot start the browser when setup eventually fails', async () => {
+  const { reader, events, signal, status } = assessedReader();
+  reader.stop('Reading paused.');
+  events.ready();
+  events.unavailable();
+  assert.equal(signal.aborted, true);
+  assert.deepEqual(status.at(-1), [false, 'Reading paused.']);
+});
+
+test('denied microphone access does not prompt a second provider', async () => {
+  const previous = TestRecognition.instance;
+  const status = [];
+  const reader = createReader(expected, () => {}, (...args) => status.push(args),
+    async () => { throw new DOMException('Forbidden', 'NotAllowedError'); });
+  reader.start(0);
+  await Promise.resolve();
+  assert.equal(TestRecognition.instance, previous);
+  assert.match(status.at(-1)[1], /blocked/);
+});

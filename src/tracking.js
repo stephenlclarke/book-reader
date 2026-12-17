@@ -54,3 +54,27 @@ export function recognitionProgress(expected, start, results) {
     (committed.unmatched > 0 && preview.position === committed.position);
   return { confirmed: committed.position, visible: preview.position, retry };
 }
+
+// A correct transcript alone is insufficient for assessed reading.
+export function assessedProgress(expected, start, words) {
+  if (!Array.isArray(words)) throw new Error('Missing word assessment');
+  let position = start;
+  let retry = true;
+  for (const { Word, PronunciationAssessment: score } of words) {
+    if (position === expected.length) break;
+    if (score?.ErrorType === 'Insertion') continue;
+    if (score?.ErrorType === 'Omission') return { position, retry: true };
+    if (!Number.isFinite(score?.AccuracyScore)) throw new Error('Missing accuracy');
+    const heard = Word.toLowerCase();
+    if (!matches(expected[position], heard)) {
+      if (!matches(expected[position - 1], heard)) retry = true;
+      continue;
+    }
+    if (score.ErrorType === 'Mispronunciation' || score.AccuracyScore < 60) {
+      return { position, retry: true };
+    }
+    position++;
+    retry = false;
+  }
+  return { position, retry: position < expected.length && retry };
+}

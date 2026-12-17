@@ -1,4 +1,4 @@
-import { bookmarkPosition, recognitionProgress } from './tracking.js';
+import { assessedProgress, bookmarkPosition, followWords, recognitionProgress, spokenWords } from './tracking.js';
 
 const SpeechRecognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
 
@@ -17,19 +17,20 @@ function retryMessage(word) {
 
 const listening = 'Listening. Read from the highlighted word.';
 
-export function createReader(expected, onProgress, onStatus) {
+export function createReader(expected, onProgress, onStatus, assess) {
   let session = null;
+  let retryAzureAfter = 0;
 
   function stop(message = '', ended = false) {
     if (session) {
-      const { recognition, confirmed, visible } = session;
+      const { recognition, confirmed, visible, azure } = session;
       session = null;
       if (!ended) recognition.abort();
-      // Keep a bookmark even if recognition ended without a final transcript.
+      // Only browser mode can keep partial matches. Azure previews are unscored.
       // Only a final match (or the manual control) can unlock the quiz.
-      const bookmark = bookmarkPosition(confirmed, visible, expected.length);
+      const bookmark = azure ? confirmed : bookmarkPosition(confirmed, visible, expected.length);
       onProgress(bookmark, bookmark);
-      if (visible === expected.length && bookmark < visible) {
+      if (visible === expected.length && bookmark === visible - 1) {
         message = 'Almost there. Read the last word again to finish.';
       }
     }
@@ -43,6 +44,69 @@ export function createReader(expected, onProgress, onStatus) {
       onStatus(false, 'The microphone needs a secure HTTPS page on this device.');
       return;
     }
+    if (assess && Date.now() >= retryAzureAfter) startAssessment(position);
+    else startBrowser(position, Boolean(assess));
+  }
+
+  function startAssessment(position) {
+    const controller = new AbortController();
+    const active = { azure: true, recognition: controller, confirmed: position, visible: position };
+    session = active;
+    onStatus(true, 'Starting pronunciation checks…');
+    const readyMessage = 'Listening with pronunciation checks. Read from the highlighted word.';
+    function unavailable() {
+      if (session !== active) return;
+      session = null;
+      retryAzureAfter = Date.now() + 60_000;
+      controller.abort();
+      onProgress(active.confirmed, active.confirmed);
+      startBrowser(active.confirmed, true);
+    }
+    // Bound connection time, silent sessions and the lifetime of a single stream.
+    let idle = setTimeout(unavailable, 12000);
+    const limit = setTimeout(unavailable, 5 * 60_000);
+    controller.signal.addEventListener('abort', () => {
+      clearTimeout(idle);
+      clearTimeout(limit);
+    });
+    function refresh() {
+      clearTimeout(idle);
+      idle = setTimeout(() => {
+        if (session === active) stop('Listening paused. Resume at the highlighted word.');
+      }, 30000);
+    }
+    const events = {
+      unavailable,
+      ready() {
+        if (session !== active) return;
+        refresh();
+        onStatus(true, readyMessage);
+      },
+      preview(text) {
+        if (session !== active) return;
+        refresh();
+        active.visible = followWords(expected, active.confirmed, spokenWords(text));
+        onProgress(active.confirmed, active.visible, true);
+      },
+      final(words) {
+        if (session !== active) return;
+        if (words.length) refresh();
+        const { position, retry } = assessedProgress(expected, active.confirmed, words);
+        active.confirmed = active.visible = position;
+        onProgress(position, position);
+        if (position === expected.length) return stop('You finished the story!');
+        onStatus(true, retry ? retryMessage(expected[position]) : readyMessage, retry);
+      },
+    };
+    assess(expected.slice(position).join(' '), events, controller.signal).catch((error) => {
+      if (session !== active) return;
+      if (error?.name === 'NotAllowedError') stop(errors['not-allowed']);
+      else unavailable();
+    });
+  }
+
+  function startBrowser(position, fallback = false) {
+    const message = fallback ? 'Using browser recognition. Read from the highlighted word.' : listening;
     if (!SpeechRecognition) {
       onStatus(false, 'This browser has no speech recognition. Try Safari on iPad or read without a mic.');
       return;
@@ -56,13 +120,13 @@ export function createReader(expected, onProgress, onStatus) {
     const active = { recognition, confirmed: position, visible: position, retry: null };
     session = active;
     recognition.onstart = () => {
-      if (session === active) onStatus(true, listening);
+      if (session === active) onStatus(true, message);
     };
     function offerHelp(retry) {
       const target = retry ? expected[active.visible] : null;
       if (target === active.retry) return;
       active.retry = target;
-      onStatus(true, target ? retryMessage(target) : listening, Boolean(target));
+      onStatus(true, target ? retryMessage(target) : message, Boolean(target));
     }
 
     recognition.onnomatch = () => {

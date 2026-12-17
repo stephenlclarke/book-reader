@@ -1,3 +1,4 @@
+import { startAzure } from './azure.js';
 import { setIcon } from './icons.js';
 import { createReader } from './reader.js';
 import { story } from './story.js';
@@ -28,6 +29,8 @@ const compact = window.matchMedia('(max-width: 760px)');
 const tokens = [];
 const expected = spokenWords(story.paragraphs.join(' '));
 const speech = window.speechSynthesis;
+const tokenUrl = import.meta.env.VITE_SPEECH_TOKEN_URL;
+if (tokenUrl) readingStatus.textContent = 'Audio goes to Microsoft Azure for pronunciation checks when available. Otherwise your browser may use its own speech service.';
 const speechNotice = readingStatus.textContent;
 let selectedWord = 'lantern';
 let wordFocus = 0;
@@ -70,7 +73,8 @@ for (const paragraph of story.paragraphs) {
   passage.append(line);
 }
 
-const reader = createReader(expected, updateProgress, updateListening);
+const reader = createReader(expected, updateProgress, updateListening,
+  tokenUrl ? startAzure.bind(null, tokenUrl) : null);
 progress.max = expected.length;
 const bookmarkKey = 'storysprout.lantern.v1';
 let bookmark = 0;
@@ -88,12 +92,12 @@ function focusWord(index) {
   tokens[wordFocus].tabIndex = 0;
 }
 
-function updateProgress(committed, preview) {
+function updateProgress(committed, preview, awaitingScore = false) {
   const changed = preview !== visible;
   confirmed = committed;
   visible = preview;
 
-  const saved = bookmarkPosition(confirmed, visible, expected.length);
+  const saved = awaitingScore ? confirmed : bookmarkPosition(confirmed, visible, expected.length);
   if (bookmark !== saved) {
     bookmark = saved;
     try {
